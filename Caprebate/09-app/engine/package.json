@@ -1,6 +1,6 @@
 {
   "name": "@caprebate/engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The Caprebate capital-allowances estimate engine, and the only source of the claim calculator: the site page is built from src/calculator/ (npm run page). Facts in, estimate out: no network, no DOM, no storage, no secrets.",
   "license": "UNLICENSED",

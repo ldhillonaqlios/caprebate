@@ -356,8 +356,8 @@ export function claimInvoiceRow(
     'INSERT INTO invoices (id, business_id, claim_id, kind, claim_value_pence, fee_pence, fee_rate, invoice_status, payment_status, ' +
       'vat_position, vat_setting_id, vat_pence, invoice_date, due_on, due_basis, sent_on, fee_basis, raised_by, created_at) ' +
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    // Phase 132e: 3% of the allowances identified — the claim value is the fee divided by the rate.
-    [id, business, claim, 'FEE', Math.round(fee / 0.03), fee, 0.03, status, 'UNPAID', 'not VAT registered', 'finance-setting-vat-position-2026-08-28', 0,
+    // 5% of the allowances identified — the claim value is the fee divided by the rate.
+    [id, business, claim, 'FEE', Math.round(fee / 0.05), fee, 0.05, status, 'UNPAID', 'not VAT registered', 'finance-setting-vat-position-2026-08-28', 0,
       date, null, 'UNSET — a fixture', status === 'SENT' ? date : null, 'a fixture fee', by, at]);
   allocateNumber(app.db, 'INVOICE', id, null, by, at);
   return id;

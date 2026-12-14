@@ -651,7 +651,7 @@ console.log('');
 const invoiceClaim = made.app.db.get<{ id: string }>(
   "SELECT c.id FROM claims c JOIN surveyor_jobs j ON j.claim_id = c.id WHERE c.stage = 'INVOICE' LIMIT 1");
 if (invoiceClaim === undefined) throw new Error('the proof found no seeded claim at INVOICE on a survey job');
-const SEEDED_FEE = '£4,935'; // Phase 132e: 3% of the seeded £164,500 (it was £8,225 at 5%)
+const SEEDED_FEE = '£8,225'; // 5% of the seeded £164,500 since 14 Dec 2026
 console.log('=== CAPTURED: the CRM follow-on’s routes, as SURVEYING');
 for (const id of [claim.id, invoiceClaim.id]) {
   const r = await req(`/staff/claims/${id}/view.json`);

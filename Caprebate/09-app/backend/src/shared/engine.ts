@@ -64,7 +64,7 @@ export function registryGate(): { readonly enabled: boolean; readonly requires: 
  * at each call site is four places for the shape to be described differently.
  *
  * NOTHING BELOW COMPUTES ANYTHING. Each function narrows a type and calls the
- * module. The 3% rate, the basis, the disclosure, the benefit schedule, the
+ * module. The fee rate, the basis, the disclosure, the benefit schedule, the
  * three-valued comparison and both switch positions are the engine's, and
  * this file may not "correct" any of them.
  * ================================================================== */
@@ -199,7 +199,7 @@ export type BenefitContext = {
  * CB_FEE.display — the fee, the standing disclosure, and the comparison.
  *
  * The comparison comes back on EVERY call including the refusal path, and both
- * CB_FEEGUARD switches are off, so `amount` is 3% of the allowances identified
+ * CB_FEEGUARD switches are off, so `amount` is 5% of the allowances identified
  * and nothing here changes it.
  */
 export function feeDisplay(
@@ -360,8 +360,8 @@ export function ctaSwitchReadings(): readonly { readonly switch: string; readonl
 }
 
 /**
- * CB_FEE.RATE — 3% of the allowances identified. the owner, "yes, flat fee of 3% of the
- * allowances for 1 or more properties", no bands and no minimum. It was 5%. Read, never typed.
+ * CB_FEE.RATE — 5% of the allowances identified (Lakhbir, 14 December 2026; it was 3% from 15 September 2026).
+ * One rate, no bands and no minimum. Read, never typed.
  */
 export function feeRate(): number {
   const r = (FEE as { RATE?: unknown }).RATE;

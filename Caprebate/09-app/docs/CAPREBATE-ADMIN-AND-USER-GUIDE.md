@@ -688,7 +688,7 @@ place." Its fields are:
 The button is **Record the setting**. A value with no source is refused. The message is: "Say where the value comes
 from — a document, a page and the day it was read."
 
-**Our fee is a flat 3% of the allowances we find.** There are no bands and no minimum. (It was 5% before 16 September
+**Our fee is a flat 5% of the allowances we find.** There are no bands and no minimum. (It was 5% before 16 September
 2026.)
 
 **The fee controls start switched off.** Section "5 · The fee controls, and what the engagement letter says" shows:
@@ -710,14 +710,14 @@ it. No invoice changes because of it. Nothing asks for a top limit, because none
 break fee (clause 5) reads "£995, as clause 5 states". The letter says £995 per property, plus the charges of any
 surveyor already booked, at cost. The client pays it only if they end the agreement early. We send an invoice for
 it. The abort fee (clause 4) reads "nil". Clause 4 says no fee is due if the survey finds no real claim. It also says
-the 3% is the only fee for the work, and that we take no payment up front. Clause 4 reads "within 14 days of the date of the invoice". So an invoice raised today is due in 14
+the 5% is the only fee for the work, and that we take no payment up front. Clause 4 reads "within 14 days of the date of the invoice". So an invoice raised today is due in 14
 days: "within 14 days of the invoice, as clause 4 states". A term left blank would read "BLANK IN THE
 ENGAGEMENT LETTER". A blank due date would read **No due date set yet**. An invoice with no due date is never
 counted as late. The page would give the reason: "A term in the engagement letter is BLANK. We show it blank on purpose.
 A made-up number here could end up in a contract."
 
 **The app never charges a break fee by itself.** The owner decided this on 11 November 2026. The only fee the app
-works out is our 3%. Nothing is ever taken up front. There is no abort fee at all. The letter says no fee is due if the
+works out is our 5%. Nothing is ever taken up front. There is no abort fee at all. The letter says no fee is due if the
 survey finds no real claim.
 
 **A client who ends early is shown under "Clients who ended early".** It is on the **Invoices** tab. A client is listed
@@ -1280,7 +1280,7 @@ If you open any of those, you get a refusal, not an empty page.
 the invoice stage with no invoice raised**. Each has a **Raise our fee** button. You never type an amount. The fee
 comes from the tax adviser's signed figure, through the fee rules. The VAT comes from the VAT position Caprebate has on
 record. The invoice number is the next one in a single series with no gaps. On the demo this section lists
-CR-2026-0008 (Dunmarrow Medical Practice Limited). Its expected fee is £4,935. That is 3% of £164,500. (It was £8,225
+CR-2026-0008 (Dunmarrow Medical Practice Limited). Its expected fee is £8,225. That is 5% of £164,500. (It was £8,225
 at 5%.) Its **Earned on** column gives the day our report was delivered for filing. It also gives the due date that
 an invoice raised that day would carry. A claim with no report delivered reads **NO DATE**. It never reads today. Here
 is what a refusal looks like:
@@ -1308,7 +1308,7 @@ difference.
 2. Answer **Did the client check our bank details another way than email?** Or leave it at "not asked".
 3. Press **Record what arrived**.
 
-You cannot record more than is owed. The screen says: "That is more than this invoice still asks for (£9,000).
+You cannot record more than is owed. The screen says: "That is more than this invoice still asks for (£15,000).
 Record what arrived against what is owed, and nothing more."
 
 To undo a wrong entry, use **Void** and give a reason. It is never deleted.
@@ -1953,13 +1953,13 @@ invoiced** opens section 3. **Invoices due and overdue** opens section 4. **The 
 **Try it on the demo** (as accounting@example.invalid, on a freshly started demo)
 - **Raise our fee** sent for CR-2026-0004 → **Not raised**, "… this claim is at Survey".
 - Open CB-000001. **Sent on** 2026-09-30 → refused. 2026-09-11 → "State sent, on 2026-09-11", and **Due** reads 2026-09-16, 14 days after its date.
-- Press **Credit what is left in full** with the reason "Raised on the wrong claim". You get credit note **CB-000004** for £9,000. An amount of £1 sent with it was ignored. The invoice reads "Outstanding £0 — credited in full — nothing is owed".
-- Open CB-000002 (£4,000 outstanding). Record £20,000 → refused. Then record £2,500 that came in on 2026-09-11. It reads "Outstanding £1,500 — part received".
-- **Finance** then reads "Invoiced £27,000; credit notes £9,000; received £16,500; outstanding £1,500".
-- **On another freshly started demo**, press **Raise our fee** on CR-2026-0008. That is Dunmarrow Medical Practice Limited, at the invoice stage, with £4,935 expected. You get invoice **CB-000004**. It says: "The invoice is raised, with the next number in the series." It shows "Amount £4,935 — 3.00%". It shows "VAT £0 — Caprebate is not VAT registered; no VAT is charged on this fee". It shows "State raised, not sent". **Due** is 14 days after the day it was raised. On the claim, **Our estimated fee** is gone. The money now carries the invoice.
+- Press **Credit what is left in full** with the reason "Raised on the wrong claim". You get credit note **CB-000004** for £15,000. An amount of £1 sent with it was ignored. The invoice reads "Outstanding £0 — credited in full — nothing is owed".
+- Open CB-000002 (£10,000 outstanding). Record £20,000 → refused. Then record £2,500 that came in on 2026-09-11. It reads "Outstanding £7,500 — part received".
+- **Finance** then reads "Invoiced £45,000; credit notes £15,000; received £22,500; outstanding £7,500".
+- **On another freshly started demo**, press **Raise our fee** on CR-2026-0008. That is Dunmarrow Medical Practice Limited, at the invoice stage, with £8,225 expected. You get invoice **CB-000004**. It says: "The invoice is raised, with the next number in the series." It shows "Amount £4,935 — 3.00%". It shows "VAT £0 — Caprebate is not VAT registered; no VAT is charged on this fee". It shows "State raised, not sent". **Due** is 14 days after the day it was raised. On the claim, **Our estimated fee** is gone. The money now carries the invoice.
 
-*The figures in this exercise were worked out again for the 3% fee. They use the demo's amounts: £9,000 on £300,000,
-and £4,935 on £164,500. The steps are the same. The exercise was first seen at 5%. Run it again rather than quote it.*
+*The figures in this exercise were worked out again for the 5% fee. They use the demo's amounts: £15,000 on £300,000,
+and £8,225 on £164,500. The steps are the same. The exercise was first seen at 5%. Run it again rather than quote it.*
 
 **Check yourself**
 - *An invoice went out with a mistake. Cancel it?* — No. A sent invoice is credited with a credit note; only an unsent one with nothing against it is cancelled.
@@ -2247,7 +2247,7 @@ Chartered Tax Adviser". It then shows the sign-off record, signed on 2026-09-01.
 claim yet." Now open Dunmarrow Medical Practice Limited. Add the contact *Practice Accountant Contact*, with the type
 Accountant. Go back to CR-2026-0008. Choose them under **Add to the team** and press **Add**. They are listed as
 "Accountant … by Sales User". Press **Add** again. You see "That contact is already on this claim’s team." Now sign in
-as Accounting and open CR-2026-0008. **Our estimated fee** reads "£4,935". The box says this is counted in the finance
+as Accounting and open CR-2026-0008. **Our estimated fee** reads "£8,225". The box says this is counted in the finance
 view, in the fees expected from claims at the invoice stage. Accounting sees no claim team. Signed in as the surveyor,
 the team shows only **Owner** and **Surveyor**.
 

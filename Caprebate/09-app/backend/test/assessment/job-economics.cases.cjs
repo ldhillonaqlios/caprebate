@@ -43,15 +43,15 @@ const near = (a, b, tol) => Math.abs(a - b) < (tol === undefined ? 1e-9 : tol);
 
 /* PHASE 132e (16 September 2026). Two fee rates appear in this file and they
    must never be confused.
-     RATE      the rate we charge: a flat 3% of allowances identified, decided
-               by Lakhbir (answer read 15 September 2026). E8 asserts it is the
+     RATE      the rate we charge: a flat 5% of allowances identified, decided
+               by Lakhbir (14 December 2026; it was 3% from 15 September 2026). E8 asserts it is the
                shipped engine's CB_FEE.RATE, so it is not an invention of this
                suite. Every CURRENT figure below is computed on it.
      OLD_RATE  5%, the rate the published papers were written on. It is used
                ONLY where a test reproduces a published figure to prove the
                model could have produced it (C6, G3, G4, G9), and each such test
                says so. It is a record, not a price. */
-const RATE = 0.03;
+const RATE = 0.05;
 const OLD_RATE = 0.05;
 const codeOf = fn => { try { fn(); return "NO_THROW"; } catch (e) { return e.code || e.name; } };
 
@@ -220,7 +220,7 @@ test("B5 THE FINDING — the desk routes are sector-invariant, and it is flagged
 test("C1 break-even allowances is loaded cost over the fee rate", () => {
   const b = M.breakEvenAllowances("dental", "SURVEYOR_VISIT", 25, RATE, {});
   assert.equal(b.loaded_cost, 5390);
-  assert.ok(near(b.break_even_allowances, 179666.67, 0.01));   /* 5390 / 0.03 */
+  assert.ok(near(b.break_even_allowances, 107800, 0.01));   /* 5390 / 0.05 */
   assert.equal(b.fee_basis, "allowances identified");
 });
 
@@ -228,8 +228,8 @@ test("C2 desk-only breaks even on a much smaller job than a visit", () => {
   const desk = M.breakEvenAllowances("dental", "DESK_ONLY", 100, RATE, {});
   const visit = M.breakEvenAllowances("dental", "SURVEYOR_VISIT", 100, RATE, {});
   assert.ok(desk.break_even_allowances < visit.break_even_allowances);
-  assert.ok(near(desk.break_even_allowances, 60666.67, 0.01));    /* 1820 / 0.03 */
-  assert.ok(near(visit.break_even_allowances, 119666.67, 0.01));  /* 3590 / 0.03 */
+  assert.ok(near(desk.break_even_allowances, 36400, 0.01));    /* 1820 / 0.05 */
+  assert.ok(near(visit.break_even_allowances, 71800, 0.01));  /* 3590 / 0.05 */
 });
 
 test("C3 the fee rate must be passed — this module defines none", () => {
@@ -266,11 +266,11 @@ test("C6 THE BASIS CHANGE — the published purchase prices are stale, and by ho
   assert.equal(r.factor, 2.5);
   /* And the direction is in our favour, which is the counter-intuitive part. */
   assert.ok(r.break_even_purchase_price_now < r.break_even_purchase_price_on_old_basis);
-  /* PHASE 132e. At the decided 3% the same job breaks even at £531,852 - higher
-     than at 5% of allowances, and still below the published lifetime figure. */
-  const at3 = M.reportsBasisChange("dental", "SURVEYOR_VISIT", 100, RATE, 0.225, 0.40, {});
-  assert.ok(near(at3.break_even_purchase_price_now, 531851.85, 0.01));
-  assert.ok(at3.break_even_purchase_price_now < 797777.78);
+  /* At the decided 5% (14 December 2026) the same job breaks even at £319,111,
+     the figure above, and below the published lifetime figure. */
+  const atRate = M.reportsBasisChange("dental", "SURVEYOR_VISIT", 100, RATE, 0.225, 0.40, {});
+  assert.ok(near(atRate.break_even_purchase_price_now, 319111.11, 0.01));
+  assert.ok(atRate.break_even_purchase_price_now < 797777.78);
 });
 
 test("C7 the basis change is worse for company clients, because the rate is lower", () => {
@@ -467,10 +467,10 @@ test("D10 the other unpriced parameters are named and empty too", () => {
 
 test("E1 a small job is declined because it fails to cover marginal cost", () => {
   /* Cheapest marginal on dental is desk-only at £1,220; £20,000 of allowances
-     at 3% is a £600 fee, well below it. */
-  const d = M.routeDecision("dental", 20000, 25, RATE, {});   /* fee £600 */
+     at 5% is a £1,000 fee, below it. */
+  const d = M.routeDecision("dental", 20000, 25, RATE, {});   /* fee £1,000 */
   assert.equal(d.determined, true);
-  assert.ok(near(d.fee, 600, 1e-9));
+  assert.ok(near(d.fee, 1000, 1e-9));
   assert.equal(d.should_decline, true);
   assert.ok(/loses money however it is run/.test(d.decline_reason));
 });
@@ -546,9 +546,9 @@ test("E7 the shipped engine is reachable from this suite", () => {
 
 test("E8 THE FEE RATE IS THE ENGINE'S, and this module restates none", () => {
   const E = loadEngine();
-  /* PHASE 132e: the flat 3%. And this suite's RATE is that rate, not a copy
+  /* The flat 5%. And this suite's RATE is that rate, not a copy
      that could drift from it. */
-  assert.equal(E.CB_FEE.RATE, 0.03);
+  assert.equal(E.CB_FEE.RATE, 0.05);
   assert.equal(RATE, E.CB_FEE.RATE);
   /* The module must not carry a copy of it anywhere.
 
@@ -585,14 +585,14 @@ test("E10 CROSS-CHECK — the mutual-loss band exists, on a real CB_BENEFIT comp
      it depends on the split (see E11), so this job's band may be UNDETERMINED
      and that is a correct answer. */
   const allowances = 30000;
-  const fee = allowances * E.CB_FEE.RATE;                 /* £900 */
+  const fee = allowances * E.CB_FEE.RATE;                 /* £1,500 */
   const assessment = E.CB_BENEFIT.assess({ allowances: allowances, tax_rate: 0.25 });
   const comparison = E.CB_BENEFIT.compare(fee, assessment);
 
   const decision = M.routeDecision("dental", allowances, 25, E.CB_FEE.RATE, {});
   const band = M.classifyBand(decision, comparison);
 
-  /* Our side: a £900 fee does not cover £1,220 marginal. */
+  /* Our side: a £1,500 fee does not cover £1,220 marginal. */
   assert.equal(decision.should_decline === true || decision.thin_band === true, true);
   /* The band names both sides rather than only ours. */
   assert.ok(["MUTUAL_LOSS", "DECLINE", "UNDETERMINED"].includes(band.band));
@@ -743,10 +743,10 @@ test("G1 the claimant's tax rate has left our fee — stated, and true of the ar
   /* Two identical properties, two claimant types, one fee. */
   const a = M.allowancesFromPurchasePrice(750000, YIELD.dental);
   assert.equal(M.feeOnAllowances(a, RATE), M.feeOnAllowances(a, RATE));
-  assert.equal(M.feeOnAllowances(a, RATE), 5062.5);
+  assert.equal(M.feeOnAllowances(a, RATE), 8437.5);
   /* And what it still changes: the CLIENT's side, not ours. */
-  const at40 = M.effectiveRateOnLifetimeRelief(5062.5, a, 0.40);
-  const at25 = M.effectiveRateOnLifetimeRelief(5062.5, a, 0.25);
+  const at40 = M.effectiveRateOnLifetimeRelief(8437.5, a, 0.40);
+  const at25 = M.effectiveRateOnLifetimeRelief(8437.5, a, 0.25);
   assert.equal(at40.fee, at25.fee);
   assert.ok(at25.effective_rate_on_relief > at40.effective_rate_on_relief);
 });
@@ -756,9 +756,9 @@ test("G2 the fee rate is the shipped engine's, not one this suite invented", () 
   const E = loadEngine();
   const a = 500000;
   assert.equal(M.feeOnAllowances(a, E.CB_FEE.RATE), E.CB_FEE.readings(a, 0.25).of_allowances);
-  assert.equal(M.feeOnAllowances(a, E.CB_FEE.RATE), 15000);
+  assert.equal(M.feeOnAllowances(a, E.CB_FEE.RATE), 25000);
   /* And the rejected reading is the one the five documents were written on. */
-  assert.equal(E.CB_FEE.readings(a, 0.25).of_tax_saved, 3750);
+  assert.equal(E.CB_FEE.readings(a, 0.25).of_tax_saved, 6250);
 });
 
 test("G3 the model reproduces the PUBLISHED old-basis crossovers to the pound", () => {
@@ -813,9 +813,9 @@ test("G5 THE REVERSAL — on the plan's own assumed mix the minimum binds on NOT
 
 test("G6 the blended fee per job, on the plan's mix", () => {
   const b = M.blendedFeePerJob(PLAN_MIX, RATE, CANDIDATE_MIN);
-  /* £18,325 at 5% of allowances; £10,995 at the decided 3%. */
-  assert.ok(near(b.blended_fee_minimum_retained, 10995, 0.005));
-  assert.ok(near(b.blended_fee_minimum_withdrawn, 10995, 0.005));
+  /* £18,325 at 5% of allowances; £10,995 at the decided 5%. */
+  assert.ok(near(b.blended_fee_minimum_retained, 18325, 0.005));
+  assert.ok(near(b.blended_fee_minimum_withdrawn, 18325, 0.005));
   /* The published figure was £6,344 on lifetime relief, at the papers' 5%. */
   const publishedOnOldBasis =
       0.40 * 5000 + 0.20 * 5000 + 0.30 * 7500 + 0.10 * (2500000 * 0.35 * 0.25 * OLD_RATE);
@@ -826,11 +826,11 @@ test("G6 the blended fee per job, on the plan's mix", () => {
 test("G7 the two readings differ only below the crossover, and by the shortfall", () => {
   const below = M.priceJobBothReadings("dental", "SURVEYOR_VISIT", 300000,
                     YIELD.dental, RATE, 100, CANDIDATE_MIN.dental);
-  assert.equal(below.percentage_fee, 2025);
+  assert.equal(below.percentage_fee, 3375);
   assert.equal(below.minimum_binds, true);
   assert.equal(below.minimum_retained.fee, 5000);
-  assert.equal(below.minimum_withdrawn.fee, 2025);
-  assert.equal(below.the_two_readings_differ_by, 2975);
+  assert.equal(below.minimum_withdrawn.fee, 3375);
+  assert.equal(below.the_two_readings_differ_by, 1625);
   /* And this is the band that decides it: retained pays, withdrawn does not. */
   assert.equal(below.minimum_retained.covers_loaded_cost, true);
   assert.equal(below.minimum_withdrawn.covers_loaded_cost, false);
@@ -857,15 +857,15 @@ test("G8 THE YEAR-ONE BAND — at 25 jobs a year the minimum stops protecting", 
 
   /* Just above the crossover — the minimum no longer applies at all and the
      percentage is still short. Neither reading catches this job. */
-  /* At 3% the crossover is £740,741 and break-even at 25 jobs is £798,519. */
-  const justAbove = M.priceJobBothReadings("dental", "SURVEYOR_VISIT", 770000,
+  /* At 5% the crossover is £444,444 and break-even at 25 jobs is £479,111. */
+  const justAbove = M.priceJobBothReadings("dental", "SURVEYOR_VISIT", 460000,
                     YIELD.dental, RATE, 25, CANDIDATE_MIN.dental);
   assert.equal(justAbove.minimum_binds, false);
   assert.ok(justAbove.percentage_fee > CANDIDATE_MIN.dental);
   assert.equal(justAbove.minimum_retained.covers_loaded_cost, false);
   /* It closes at the break-even, which is where it should. */
   const be = M.breakEvenPurchasePrice("dental", "SURVEYOR_VISIT", 25, RATE, YIELD.dental);
-  assert.ok(near(be.break_even_purchase_price, 798518.52, 0.02));
+  assert.ok(near(be.break_even_purchase_price, 479111.11, 0.02));
 });
 
 test("G9 break-even purchase price is now claimant-invariant, at the price as well as the allowances", () => {
@@ -873,7 +873,7 @@ test("G9 break-even purchase price is now claimant-invariant, at the price as we
      documents actually publish. The published old-basis figures were on
      OLD_RATE and are reproduced on it; the current price is on RATE. */
   const be = M.breakEvenPurchasePrice("care_home", "SURVEYOR_VISIT", 100, RATE, YIELD.care_home);
-  assert.ok(near(be.break_even_purchase_price, 694444.44, 0.02));
+  assert.ok(near(be.break_even_purchase_price, 416666.67, 0.02));
   const old40 = M.reportsBasisChange("care_home", "SURVEYOR_VISIT", 100, OLD_RATE, YIELD.care_home, 0.40);
   const old25 = M.reportsBasisChange("care_home", "SURVEYOR_VISIT", 100, OLD_RATE, YIELD.care_home, 0.25);
   assert.equal(old40.break_even_purchase_price_now, old25.break_even_purchase_price_now);
@@ -915,11 +915,11 @@ test("G11 rescaling the breakpoints is offered, not chosen — and both are pric
 test("G12 the effective rate ON THE CLIENT'S RELIEF is the fee rate over the tax rate", () => {
   const a = M.allowancesFromPurchasePrice(500000, YIELD.dental);
   const fee = M.feeOnAllowances(a, RATE);
-  assert.equal(fee, 3375);
-  [[0.40, 0.075], [0.25, 0.12]].forEach(([tax, expected]) => {
+  assert.equal(fee, 5625);
+  [[0.40, 0.125], [0.25, 0.2]].forEach(([tax, expected]) => {
     const e = M.effectiveRateOnLifetimeRelief(fee, a, tax);
     assert.ok(near(e.effective_rate_on_relief, expected, 1e-12), String(tax));
-    /* 3% of allowances is 3%/taxRate of relief, always. */
+    /* 5% of allowances is 5%/taxRate of relief, always. */
     assert.ok(near(e.effective_rate_on_relief, RATE / tax, 1e-12));
   });
 });
@@ -951,7 +951,7 @@ test("G14 a mix whose shares do not sum to 1 is refused, not normalised", () => 
 test("G15 the negative control — Suite G would notice a yield or a base change", () => {
   /* Proving these assertions can fail rather than assuming it. */
   const shifted = M.crossoverPurchasePrice(5000, RATE, 0.226, { taxRate: 0.40 });
-  assert.notEqual(Math.round(shifted.crossover_purchase_price), 740741);
+  assert.notEqual(Math.round(shifted.crossover_purchase_price), 444444);
   const shiftedMix = PLAN_MIX.map((m, i) =>
       i === 0 ? Object.assign({}, m, { purchase_price: 200000 }) : m);
   const b = M.blendedFeePerJob(shiftedMix, RATE, CANDIDATE_MIN);
@@ -985,30 +985,30 @@ test("G16 the business plan model's REVENUE side is on the decided base too", ()
   assert.match(src, /return CB_FEE\.RATE;/);
   assert.doesNotMatch(src, /const PCT\s*=\s*0?\.\d/);
   assert.doesNotMatch(src, /MINFEE|Math\.max\(feeDecided/);
-  assert.equal(loadEngine().CB_FEE.RATE, 0.03);
+  assert.equal(loadEngine().CB_FEE.RATE, 0.05);
 });
 
 test("G17 the forecast's headline figures re-derive from this module", () => {
   /* Reproducing the model's blended fee here means the business plan's forecast
      is derivable from something tested, rather than from a script's stdout. */
-  /* PHASE 132e: on the flat 3% with no minimum. At 5% these were revenue
-     £1,832,500, net £1,313,700 (£1,193,700 with salary) and 8.36 jobs a year. */
+  /* On the flat 5% with no minimum (14 December 2026). At 3% these were revenue
+     £1,099,500, net £580,700 (£460,700 with salary) and 17.13 jobs a year. */
   const b = M.blendedFeePerJob(PLAN_MIX, RATE);
   const blendedDirect = PLAN_MIX.reduce((a, m) =>
       a + m.share * M.directCost(m.sector, "SURVEYOR_VISIT"), 0);
   assert.ok(near(blendedDirect, 3988, 0.005));
   const jobs = 100;
-  assert.ok(near(jobs * b.blended_fee_minimum_withdrawn, 1099500, 0.01));
+  assert.ok(near(jobs * b.blended_fee_minimum_withdrawn, 1832500, 0.01));
   assert.ok(near(jobs * blendedDirect, 398800, 0.01));
   /* 24-month net, overhead £120,000 over two years, with a £120,000 founder salary. */
-  assert.ok(near(1099500 - 398800 - 120000, 580700, 0.01));
-  assert.ok(near(1099500 - 398800 - 240000, 460700, 0.01));
+  assert.ok(near(1832500 - 398800 - 120000, 1313700, 0.01));
+  assert.ok(near(1832500 - 398800 - 240000, 1193700, 0.01));
   /* Jobs a year to cover overhead and a salary. */
   const perJobContribution = b.blended_fee_minimum_withdrawn - blendedDirect;
-  assert.ok(near(120000 / perJobContribution, 17.13, 0.01));
+  assert.ok(near(120000 / perJobContribution, 8.37, 0.01));
 });
 
-test("G18 THE FLAT 3% DECISION — no minimum fee, no bands, a discretionary discount that is not a number", () => {
+test("G18 THE FLAT FEE DECISION — no minimum fee, no bands, a discretionary discount that is not a number", () => {
   /* Lakhbir, answer read 15 September 2026: "yes, flat fee of 3% of the
      allowances for 1 or more properties", no bands, no minimum, and "A further
      multi-site discount can be applied depending on site/opportunities". */
@@ -1027,7 +1027,7 @@ test("G18 THE FLAT 3% DECISION — no minimum fee, no bands, a discretionary dis
   const j = M.priceJobBothReadings("dental", "SURVEYOR_VISIT", 300000,
               YIELD.dental, RATE, 120, CANDIDATE_MIN.dental);
   assert.equal(j.decided_reading, "minimum_withdrawn");
-  assert.equal(j[j.decided_reading].fee, 2025);
+  assert.equal(j[j.decided_reading].fee, 3375);
   assert.ok(!("open_question" in j));
 
   /* The discount: discretionary, no tiers, and its ceiling and approver are
@@ -1044,7 +1044,7 @@ test("G18 THE FLAT 3% DECISION — no minimum fee, no bands, a discretionary dis
   assert.deepEqual([ed.discretionary, ed.fixed_tiers, ed.largest_discount,
                     ed.approved_by, ed.applied_automatically],
                    [true, null, null, null, false]);
-  assert.equal(E.CB_FEE.display(200000, 0.25).amount, 6000);
+  assert.equal(E.CB_FEE.display(200000, 0.25).amount, 10000);
 });
 
 

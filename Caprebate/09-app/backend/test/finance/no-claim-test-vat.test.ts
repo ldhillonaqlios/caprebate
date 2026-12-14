@@ -39,10 +39,10 @@ function withVat<T>(registered: boolean, rate: unknown, fn: () => T): T {
 
 const r2 = (n: number | null | undefined): number | null | undefined => (typeof n === 'number' ? Math.round(n * 100) / 100 : n);
 
-/** £30,000 of special-rate allowances, a company, its recorded rate 25%. */
+/** £70,000 of special-rate allowances, a company, its recorded rate 25%. */
 const base: FIN.ComparisonFacts = {
-  claim_value_pence: 3_000_000, entity_type: 'company', tax_rate: 0.25,
-  pool_split_main_pence: 0, pool_split_special_pence: 3_000_000, period_start: '2026-04-01',
+  claim_value_pence: 7_000_000, entity_type: 'company', tax_rate: 0.25,
+  pool_split_main_pence: 0, pool_split_special_pence: 7_000_000, period_start: '2026-04-01',
 };
 /** £20,000 of the same — a case that fires without VAT. */
 const small: FIN.ComparisonFacts = { ...base, claim_value_pence: 2_000_000, pool_split_special_pence: 2_000_000 };
@@ -65,12 +65,12 @@ describe('Phase 151b — not VAT-registered, as shipped: unchanged from today', 
     assert.equal(s.awaiting_tax_adviser_review, true);
   });
 
-  test('every client VAT position gives the same answer: £30,000 at or above, the £900 fee alone, £1,095.72 left', () => {
+  test('every client VAT position gives the same answer: £70,000 at or above, the £3,500 fee alone, £1,156.68 left', () => {
     for (const x of ['cannot_reclaim', 'can_reclaim', 'not sure', undefined, null]) {
       const r = reading(base, x);
       assert.equal(r.outcome, 'AT_OR_ABOVE_THRESHOLD', String(x));
-      assert.equal(one(r)?.fee_counted, 900, String(x));
-      assert.equal(r2(one(r)?.relief_after_fee), 1095.72, String(x));
+      assert.equal(one(r)?.fee_counted, 3500, String(x));
+      assert.equal(r2(one(r)?.relief_after_fee), 1156.68, String(x));
       assert.equal(one(r)?.vat.treatment, 'NOT_REGISTERED_NO_VAT', String(x));
       assert.equal(r.vat.we_are_vat_registered, false);
       assert.match(r.vat.in_words, /^We are not VAT-registered, so there is no VAT on our fee and none is counted/);
@@ -80,24 +80,24 @@ describe('Phase 151b — not VAT-registered, as shipped: unchanged from today', 
   test('£20,000 still fires on the fee alone, and the engine message does not mention VAT', () => {
     const r = reading(small, 'cannot_reclaim');
     assert.equal(r.outcome, 'BELOW_THRESHOLD');
-    assert.equal(one(r)?.fee_counted, 600);
+    assert.equal(one(r)?.fee_counted, 1000);
     assert.doesNotMatch(one(r)?.message ?? '', /VAT/);
   });
 });
 
 describe('Phase 151b — registered, and the client cannot reclaim VAT: VAT is counted', () => {
-  test('the worked example crosses the line: £900 + £180 VAT = £1,080 counted, £915.72 left, BELOW £1,000', () => {
+  test('the worked example crosses the line: £3,500 + £700 VAT = £4,200 counted, £456.68 left, BELOW £1,000', () => {
     const before = reading(base, 'cannot_reclaim');
     const after = withVat(true, 0.2, () => reading(base, 'cannot_reclaim'));
     assert.equal(before.outcome, 'AT_OR_ABOVE_THRESHOLD');
     assert.equal(after.outcome, 'BELOW_THRESHOLD');
     assert.equal(after.fires, true);
     const t = one(after);
-    assert.equal(t?.fee, 900);
-    assert.equal(t?.vat.vat, 180);
-    assert.equal(t?.fee_counted, 1080);
-    assert.equal(r2(t?.relief), 1995.72);
-    assert.equal(r2(t?.relief_after_fee), 915.72);
+    assert.equal(t?.fee, 3500);
+    assert.equal(t?.vat.vat, 700);
+    assert.equal(t?.fee_counted, 4200);
+    assert.equal(r2(t?.relief), 4656.68);
+    assert.equal(r2(t?.relief_after_fee), 456.68);
     assert.equal(after.vat.treatment, 'COUNTED_CLIENT_CANNOT_RECLAIM');
     assert.match(after.vat.in_words, /cannot reclaim VAT, so our fee plus VAT at 20% is counted/);
     assert.equal(after.refuses_work, false);
@@ -105,10 +105,10 @@ describe('Phase 151b — registered, and the client cannot reclaim VAT: VAT is c
 });
 
 describe('Phase 151b — registered, and the client can reclaim VAT: not counted', () => {
-  test('£30,000 counts the £900 fee alone and stays at or above', () => {
+  test('£70,000 counts the £3,500 fee alone and stays at or above', () => {
     const r = withVat(true, 0.2, () => reading(base, 'can_reclaim'));
     assert.equal(r.outcome, 'AT_OR_ABOVE_THRESHOLD');
-    assert.equal(one(r)?.fee_counted, 900);
+    assert.equal(one(r)?.fee_counted, 3500);
     assert.equal(one(r)?.vat.vat, 0);
     assert.equal(r.vat.treatment, 'NOT_COUNTED_CLIENT_CAN_RECLAIM');
     assert.match(r.vat.in_words, /can reclaim VAT, so our fee is counted without VAT/);

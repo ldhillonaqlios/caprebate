@@ -245,7 +245,7 @@ async function boot(): Promise<{ made: Awaited<ReturnType<typeof createApp>>; si
  * ================================================================== */
 
 describe('1 · an invoice belongs to a claim, and its amount is never typed', () => {
-  test('raised on a claim at INVOICE: the next number, 3% of the signed-off figure (Phase 132e; 5% before), VAT read from the recorded position, and the due date the letter states — 14 days — or UNSET where the terms are blank, never thirty days', async () => {
+  test('raised on a claim at INVOICE: the next number, 5% of the signed-off figure (3% from Phase 132e to 14 December 2026), VAT read from the recorded position, and the due date the letter states — 14 days — or UNSET where the terms are blank, never thirty days', async () => {
     const app = await testApp();
     try {
       staff(app);
@@ -255,7 +255,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(row?.['claim_id'], claim);
       assert.equal(row?.['business_id'], org.business, 'the organisation is kept beside the claim');
       assert.equal(row?.['claim_value_pence'], 240_000_00, 'the figure is the tax adviser’s signed-off figure');
-      assert.equal(row?.['fee_pence'], 7_200_00, 'the fee is 3% of the allowances identified');
+      assert.equal(row?.['fee_pence'], 12_000_00, 'the fee is 5% of the allowances identified');
       assert.equal(row?.['vat_pence'], 0);
       assert.equal(row?.['vat_setting_id'], 'finance-setting-vat-position-2026-08-28', 'the VAT was not read from the recorded position');
       // Phase 132e: clause 4 now reads "within 14 days of the date of the invoice", so the due date is the invoice date + 14.
@@ -274,13 +274,13 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(v.number, 'CB-000001');
       assert.equal(v.due_shown, addDaysToDate(String(row?.['invoice_date']), 14));
       assert.equal(v.money.state, 'NOTHING_RECEIVED');
-      assert.equal(v.money.outstanding, '£7,200');
+      assert.equal(v.money.outstanding, '£12,000');
       assert.equal(v.money.overdue, false);
       assert.deepEqual(plain(app.db.get('SELECT seq, kind, state FROM invoice_numbers WHERE invoice_id = ?', [id])), { seq: 1, kind: 'INVOICE', state: 'ISSUED' });
 
       const line = app.db.get<{ detail: string; outcome: string }>("SELECT detail, outcome FROM audit_log WHERE kind = 'INVOICE_RAISED' ORDER BY seq DESC LIMIT 1");
       assert.equal(line?.outcome, 'ALLOWED');
-      assert.equal(/720000|7,200|240000/.test(line?.detail ?? ''), false, 'the audit line carries an amount');
+      assert.equal(/1200000|12,000|240000/.test(line?.detail ?? ''), false, 'the audit line carries an amount');
     } finally { app.close(); }
   });
 
@@ -334,7 +334,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       if (!refused.ok) assert.match(refused.why, /no VAT rate is recorded/);
       assert.equal(V.recordSetting(deps(app), ADMIN, { setting: 'VAT_RATE', value: '20%', effective_from: '2026-09-01', source: 'a test' }).ok, true);
       const id = raise(app, claim);
-      assert.equal(app.db.get<{ vat_pence: number }>('SELECT vat_pence FROM invoices WHERE id = ?', [id])?.vat_pence, 1_440_00);
+      assert.equal(app.db.get<{ vat_pence: number }>('SELECT vat_pence FROM invoices WHERE id = ?', [id])?.vat_pence, 2_400_00);
     } finally { app.close(); }
   });
 
@@ -382,7 +382,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(r.ok, false);
       if (!r.ok) assert.match(r.why, /cannot type a claim invoice’s state/);
       assert.throws(() => app.db.run('DELETE FROM invoices WHERE id = ?', [id]), /never deleted/);
-      assert.equal(app.db.get<{ fee_pence: number }>('SELECT fee_pence FROM invoices WHERE id = ?', [id])?.fee_pence, 7_200_00);
+      assert.equal(app.db.get<{ fee_pence: number }>('SELECT fee_pence FROM invoices WHERE id = ?', [id])?.fee_pence, 12_000_00);
     } finally { app.close(); }
   });
 
@@ -444,7 +444,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       const c13 = I.creditClause13(deps(app), ACC, id, {});
       assert.equal(c13.ok, true, c13.ok ? '' : c13.why);
       assert.equal(app.db.get<{ amount_pence: number }>('SELECT amount_pence FROM invoice_credit_notes WHERE basis = ?', ['CLAUSE_13_REDUCTION'])?.amount_pence,
-        7_200_00 - 6_000_00, 'clause 13 did not credit 3% of the difference');
+        12_000_00 - 10_000_00, 'clause 13 did not credit 5% of the difference');
 
       const full = I.creditInFull(deps(app), ACC, id, { reason: 'the claim was withdrawn after invoicing' });
       assert.equal(full.ok, true, full.ok ? '' : full.why);
@@ -479,7 +479,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       const c13 = I.creditClause13(deps(app), ACC, id, {}, { clawback: { enabled: true }, letter: testCopy });
       assert.equal(c13.ok, true, c13.ok ? '' : c13.why);
       assert.equal(app.db.get<{ amount_pence: number }>('SELECT amount_pence FROM invoice_credit_notes WHERE basis = ?', ['CLAUSE_13_REDUCTION'])?.amount_pence,
-        7_200_00 - 6_000_00, 'clause 13 against the test copy did not credit 3% of the difference');
+        12_000_00 - 10_000_00, 'clause 13 against the test copy did not credit 5% of the difference');
     } finally { app.close(); }
   });
 
@@ -502,11 +502,11 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(I.recordReceived(deps(app), ACC, id, { received_on: '2026-09-08', amount: '5000', bank_details_confirmed: '' }).ok, true);
       let v = I.claimInvoiceById(app.db, ACC, id, app.now());
       assert.equal(v.money.state, 'PART_RECEIVED');
-      assert.equal(v.money.outstanding, '£2,200');
+      assert.equal(v.money.outstanding, '£7,000');
       assert.equal(v.received[0]?.bank_details, I.BANK_NEVER_ASKED);
       assert.equal(v.money.unconfirmed_bank_details, 1);
 
-      assert.equal(I.recordReceived(deps(app), ACC, id, { received_on: '2026-09-08', amount: '2200', bank_details_confirmed: 'NOT_KNOWN' }).ok, true);
+      assert.equal(I.recordReceived(deps(app), ACC, id, { received_on: '2026-09-08', amount: '7000', bank_details_confirmed: 'NOT_KNOWN' }).ok, true);
       v = I.claimInvoiceById(app.db, ACC, id, app.now());
       assert.equal(v.money.state, 'RECEIVED_IN_FULL');
       assert.equal(v.money.unconfirmed_bank_details, 2, 'never asked and not known were not read alike');
@@ -524,7 +524,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(I.voidReceived(deps(app), ACC, pid, {}).ok, false, 'voided without a reason');
       assert.equal(I.voidReceived(deps(app), ACC, pid, { reason: 'recorded against the wrong invoice' }).ok, true);
       assert.equal(I.voidReceived(deps(app), ACC, pid, { reason: 'again' }).ok, false);
-      assert.equal(I.claimInvoiceById(app.db, ACC, id, app.now()).money.outstanding, '£2,200');
+      assert.equal(I.claimInvoiceById(app.db, ACC, id, app.now()).money.outstanding, '£7,000');
       for (const line of app.db.all<{ detail: string }>("SELECT detail FROM audit_log WHERE kind IN ('MONEY_RECEIVED_RECORDED','MONEY_RECEIVED_VOIDED')")) {
         /* READ AS FIELDS, NOT AS TEXT. Phase 132, 15 September 2026: this was a
            substring search over the raw detail, and the detail carries a random
@@ -534,7 +534,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
            for money, or a value equal to one of the amounts recorded here, in
            pounds or pence. */
         const detail = JSON.parse(line.detail) as Record<string, unknown>;
-        const amounts = new Set(['5000', '500000', '2200', '220000']);
+        const amounts = new Set(['5000', '500000', '7000', '700000']);
         const carries = Object.entries(detail).some(([k, v]) =>
           /amount|pence|pounds|paid|received/i.test(k) || amounts.has(String(v).replace(/[£,\s]/g, '')));
         assert.equal(carries, false, 'an audit line carries an amount: ' + line.detail);
@@ -564,7 +564,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
       assert.equal(srow.due_on, addDaysToDate(srow.invoice_date, 14));
       assert.equal(I.invoiceMoney(app.db, srow, app.now()).overdue, false);
       assert.equal(I.invoiceMoney(app.db, srow, '2026-09-23T12:00:00.000Z').overdue, true, 'not overdue the day after it fell due');
-      assert.equal(I.recordReceived(deps(app), ACC, s, { received_on: '2026-09-08', amount: '7200' }).ok, true);
+      assert.equal(I.recordReceived(deps(app), ACC, s, { received_on: '2026-09-08', amount: '12000' }).ok, true);
       assert.equal(I.invoiceMoney(app.db, srow, '2026-09-23T12:00:00.000Z').overdue, false, 'a paid invoice was still overdue');
     } finally { app.close(); }
   });
@@ -575,7 +575,7 @@ describe('1 · an invoice belongs to a claim, and its amount is never typed', ()
  * ================================================================== */
 
 describe('2 · the fee controls: built, shipped off, and off is exactly today’s behaviour', () => {
-  test('every switch ships off — and off is exactly today: the plain 3% of CB_FEE, no warning, no minimum, no break or abort fee', () => {
+  test('every switch ships off — and off is exactly today: the plain 5% of CB_FEE, no warning, no minimum, no break or abort fee', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(FC.FEE_CONTROLS)), {
       above_benefit: { enabled: false, mode: null },
       break_and_abort: { enabled: false },
@@ -589,7 +589,7 @@ describe('2 · the fee controls: built, shipped off, and off is exactly today’
         const plain = feeDisplay(figure / 100, null, {});
         assert.equal(f.fee_pence, Math.round((plain.amount ?? 0) * 100), 'off is not the plain CB_FEE amount');
         assert.equal(f.fee_pence, f.plain_fee_pence);
-        assert.equal(f.fee_rate, 0.03);
+        assert.equal(f.fee_rate, 0.05);
         assert.equal(f.warning, null);
       }
     }
@@ -605,17 +605,16 @@ describe('2 · the fee controls: built, shipped off, and off is exactly today’
     const warn = FC.computeFee(facts, { ...FC.FEE_CONTROLS, above_benefit: { enabled: true, mode: 'WARN' } });
     assert.equal(warn.ok, true);
     if (warn.ok) {
-      assert.equal(warn.fee_pence, 9_000_00, 'WARN moved the amount');
-      // Phase 132e: at 3% a company with no rate and no split straddles the fee, so WARN says it cannot be said.
-      assert.match(warn.warning ?? '', /cannot be said on the facts we hold/);
+      assert.equal(warn.fee_pence, 15_000_00, 'WARN moved the amount');
+      // At 5% a company's fee is above the first-year saving on every reading, even with no rate and no split, so WARN says so.
+      assert.match(warn.warning ?? '', /more than the tax this client would relieve in their first year, on every reading/);
     }
     for (const mode of ['CAP', 'ADJUST_RATE'] as const) {
       const r = FC.computeFee(facts, { ...FC.FEE_CONTROLS, above_benefit: { enabled: true, mode } });
       assert.equal(r.ok, false, `${mode} acted on a bounded range`);
       if (!r.ok) assert.equal(r.code, 'ABOVE_BENEFIT_UNDETERMINED');
     }
-    /* Phase 132e: at 3% the main pool's first-year relief (18% × 25% = 4.5%) no longer falls short of the fee, so the
-       determined case that exceeds it is now the special-rate pool (6% × 25% = 1.5%). */
+    /* The determined case is the special-rate pool (6% × 25% = 1.5%). */
     const determinedFacts = { ...facts, tax_rate: 0.25, pool_split_main_pence: 0, pool_split_special_pence: 300_000_00, period_start: '2025-04-01' };
     const c = feeDisplay(3_000_000 / 10, 0.25, { main: 0, special: 300_000, period_start: '2025-04-01', is_company: true }).comparison;
     assert.equal(c.determined, true, 'the fixture no longer gives a determined first-year saving — choose another');
@@ -627,12 +626,12 @@ describe('2 · the fee controls: built, shipped off, and off is exactly today’
     assert.ok(warnDetermined.ok && /more than the tax this client would relieve in their first year/.test(warnDetermined.warning ?? ''));
     if (cap.ok && adjust.ok) {
       assert.equal(cap.fee_pence, Math.round((c.year_one_benefit ?? 0) * 100));
-      assert.ok(cap.fee_pence < 9_000_00);
-      assert.ok(adjust.fee_rate < 0.03 && adjust.fee_pence <= cap.fee_pence + 1);
+      assert.ok(cap.fee_pence < 15_000_00);
+      assert.ok(adjust.fee_rate < 0.05 && adjust.fee_pence <= cap.fee_pence + 1);
     }
   });
 
-  test('THE MINIMUM FEE IS RETIRED AS DECIDED NONE (Phase 132e): no control, no floor — a small fee stays 3% — and the decision is on the record', () => {
+  test('THE MINIMUM FEE IS RETIRED AS DECIDED NONE (Phase 132e): no control, no floor — a small fee stays 5% — and the decision is on the record', () => {
     assert.equal(Object.hasOwn(FC.FEE_CONTROLS, 'minimum_fee'), false, 'the retired minimum-fee control is back');
     assert.equal(FC.MINIMUM_FEE_DECISION.decided, 'NONE');
     assert.match(FC.MINIMUM_FEE_DECISION.answer, /flat fee of 3%/);
@@ -640,7 +639,7 @@ describe('2 · the fee controls: built, shipped off, and off is exactly today’
     for (const [pence, sector] of [[50_000_00, 'dental'], [10_000_00, 'gp'], [1_000_00, null]] as const) {
       const f = FC.computeFee({ claim_value_pence: pence, sector, entity_type: null, tax_rate: null, pool_split_main_pence: null, pool_split_special_pence: null, period_start: null });
       assert.ok(f.ok);
-      if (f.ok) assert.equal(f.fee_pence, Math.round(pence * 0.03), `a £${pence / 100} claim was lifted by a floor`);
+      if (f.ok) assert.equal(f.fee_pence, Math.round(pence * 0.05), `a £${pence / 100} claim was lifted by a floor`);
     }
     assert.match(FC.controlReadings().minimum_fee, /^none — decided/);
     assert.match(FC.NO_MINIMUM_JOB_SIZE, /no minimum fee either/);
@@ -756,8 +755,8 @@ describe('3 · VAT monitoring: dated settings, the two tests, one task, and no i
       const waiting = readyToInvoice(app, { figure: 900_000_00 });
       r = V.vatReading(app.db, app.now());
       assert.equal(r.forward.claims_counted >= 1, true);
-      assert.ok(r.single_engagements.some((s) => s.expected === '£27,000'), 'a single £27,000 expected fee was not named');
-      assert.ok(V.expectedFees(app.db).some((e) => e.claim_id === waiting.claim && e.expected_pence === 27_000_00));
+      assert.ok(r.single_engagements.some((s) => s.expected === '£45,000'), 'a single £45,000 expected fee was not named');
+      assert.ok(V.expectedFees(app.db).some((e) => e.claim_id === waiting.claim && e.expected_pence === 45_000_00));
 
       // THE TAX POINT is the invoice date, or the client report's delivery if earlier (the procedure, section 4.1).
       const later = '2027-09-15T12:00:00.000Z';
@@ -845,10 +844,10 @@ describe('4 · the finance dashboard: ACCOUNTING and ADMIN, and money only', () 
       assert.equal(count(app.db, 'SELECT COUNT(*) AS n FROM staff_tasks'), tasksBefore, 'reading the dashboard wrote a task');
       const month = d.months[0];
       assert.equal(month?.month, '2026-09');
-      assert.equal(month?.invoiced, '£7,200');
+      assert.equal(month?.invoiced, '£12,000');
       assert.equal(month?.received, '£5,000');
-      assert.equal(month?.expected, '£7,200');
-      assert.equal(d.totals.outstanding, '£2,200');
+      assert.equal(month?.expected, '£12,000');
+      assert.equal(d.totals.outstanding, '£7,000');
       assert.equal(d.totals.overdue_count, 0);
       // Phase 132e: the letter states 14 days, so the raised invoice carries a due date.
       assert.equal(d.totals.without_a_due_date, 0);
@@ -1007,9 +1006,10 @@ describe('5a · the money emails are built, and refused while the invoice-fraud 
   test('the clause 13 credit note email and the thank-you for a payment', () => {
     const c = I.creditNoteEmail({
       credit_number: 'CR-0043', old_allowances_pence: 240_000_00, new_allowances_pence: 200_000_00, old_fee_pence: 7_200_00,
-      new_fee_pence: 6_000_00, credit_pence: 1_200_00, credit_vat_pence: 240_00, origin: ORIGIN,
+      new_fee_pence: 6_000_00, rate: 0.03, credit_pence: 1_200_00, credit_vat_pence: 240_00, origin: ORIGIN,
     });
     assert.equal(c.subject, 'Credit note CR-0043 from Cap Rebate');
+    assert.match(c.text, /our 3% fee is recalculated on the new figure/); // the invoice's own rate, not today's
     assert.match(c.html, /<h1[^>]*>A credit to your account<\/h1>/);
     assert.match(c.html, /<a href="https:\/\/caprebate\.example\.invalid\/portal"[^>]*>See your account<\/a>/);
     assert.match(c.text, /^The capital allowances on your claim have been reduced from £240,000 to £200,000\./m);

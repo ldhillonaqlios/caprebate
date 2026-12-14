@@ -372,7 +372,7 @@ describe('161m2 · the assessment: the figure the person was shown, by email', (
     assert.equal(m.subject, 'Your Cap Rebate assessment: what happens next');
     assert.ok(m.body.includes(`Indicative figure of capital allowances: Up to ${shown}\n`), m.body);
     assert.match(m.body, /Based on your answers about Meadowcroft House, ZZ9 9ZZ, the capital allowances you may be able to claim are:/);
-    assert.match(m.body, /Our fee is 3% of the capital allowances identified\. We charge it only once we deliver our report\./);
+    assert.match(m.body, /Our fee is 5% of the capital allowances identified\. We charge it only once we deliver our report\./);
     assert.ok(m.html !== null && m.html.includes('>Thank you for completing our assessment</h1>'), 'no branded HTML version');
     assert.ok(m.html.includes(`href="${ORIGIN}/portal#appointment"`), 'no call was booked, and the button does not book one');
   });
