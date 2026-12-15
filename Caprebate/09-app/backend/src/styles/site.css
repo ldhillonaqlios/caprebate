@@ -271,6 +271,7 @@ dl.pk-dl{display:block;margin:0}.pk-dl div{display:flex;justify-content:space-be
 .pk-scroll{overflow-x:auto}
 .pk-table{width:100%;border-collapse:collapse;font-size:15px}
 .pk-lines td:first-child{min-width:13rem}.pk-lines td.n{white-space:nowrap}
+.pk-lines td.n .help{display:block;white-space:normal;max-width:18rem;margin-left:auto;overflow-wrap:anywhere}
 .pk-table th,.pk-table td{border-bottom:1px solid var(--line);padding:.4rem .4rem;vertical-align:top;text-align:left}
 .pk-table .n{text-align:right;font-variant-numeric:tabular-nums}
 .pk-table .pk-grp th{background:var(--mist);font-weight:700}
