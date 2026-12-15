@@ -704,14 +704,14 @@ function insertEntry(d: PackDeps, actor: Actor, pack_id: string, line_key: strin
 }
 
 /** The sources a surveyor may give a rate they type (BCIS's own drafts carry theirs). */
-export const RATE_BASES = Object.freeze(['BCIS', 'QS_SCHEDULE', 'CONTRACTOR_INVOICE', 'PRICE_BOOK'] as const);
+export const RATE_BASES = Object.freeze(['BCIS', 'QS_SCHEDULE', 'CONTRACTOR_INVOICE', 'PRICE_BOOK', 'ESTIMATE'] as const);
 export type RateSourceForm = { rate_basis?: string; rate_ref?: string; rate_priced_at?: string };
 
 /** A typed rate's source: all three, or none (then the rate has no source, and the pack is not approved with it). */
 function parseRateSource(f: RateSourceForm): { ok: true; src: { basis: string | null; ref: string | null; priced_at: string | null } } | { ok: false; why: string; field: string } {
   const basis = (f.rate_basis ?? '').trim(), ref = (f.rate_ref ?? '').replace(/\s+/g, ' ').trim(), at = (f.rate_priced_at ?? '').trim();
   if (basis === '' && ref === '' && at === '') return { ok: true, src: { basis: null, ref: null, priced_at: null } };
-  if (!(RATE_BASES as readonly string[]).includes(basis)) return { ok: false, field: 'rate_basis', why: 'Say where the rate comes from: BCIS, a quantity surveyor’s priced schedule, the contractor’s invoice, or a price book.' };
+  if (!(RATE_BASES as readonly string[]).includes(basis)) return { ok: false, field: 'rate_basis', why: 'Say where the rate comes from. It is BCIS, a priced schedule, an invoice, a price book, or an estimate.' };
   if (ref === '') return { ok: false, field: 'rate_ref', why: 'Say which one: the BCIS reference, the schedule’s item, the invoice number or the price book’s page.' };
   if (ref.length > 200) return { ok: false, field: 'rate_ref', why: 'Keep the reference under 200 characters.' };
   const d = parsePackDate(at);

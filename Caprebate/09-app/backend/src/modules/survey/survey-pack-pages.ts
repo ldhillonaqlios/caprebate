@@ -177,7 +177,7 @@ function rateSourceFields(cur: Source | null): Safe {
   const b = cur?.kind === 'SURVEYOR' ? cur.basis ?? null : null;
   const opt = (k: P.RateSourceForm['rate_basis'] & string, w: string) => h`<option value="${k}"${b?.kind === k ? raw(' selected') : raw('')}>${w}</option>`;
   return h`<fieldset class="pk-fields pk-ratesrc"><legend>Where the rate comes from — needed for every rate you type</legend>
-    <label>Source <select class="fi" name="rate_basis"><option value="">Choose</option>${opt('BCIS', 'BCIS')}${opt('QS_SCHEDULE', BASIS_WORDS.QS_SCHEDULE)}${opt('CONTRACTOR_INVOICE', BASIS_WORDS.CONTRACTOR_INVOICE)}${opt('PRICE_BOOK', BASIS_WORDS.PRICE_BOOK)}</select></label>
+    <label>Source <select class="fi" name="rate_basis"><option value="">Choose</option>${opt('BCIS', 'BCIS')}${opt('QS_SCHEDULE', BASIS_WORDS.QS_SCHEDULE)}${opt('CONTRACTOR_INVOICE', BASIS_WORDS.CONTRACTOR_INVOICE)}${opt('PRICE_BOOK', BASIS_WORDS.PRICE_BOOK)}${opt('ESTIMATE', BASIS_WORDS.ESTIMATE)}</select></label>
     <label>Which one <input class="fi" name="rate_ref" maxlength="200" value="${b?.ref ?? ''}" placeholder="BCIS reference, schedule item, invoice number, page"></label>
     <label>Priced at <input class="fi" type="date" name="rate_priced_at" value="${b?.priced_at ?? ''}"></label></fieldset>`;
 }

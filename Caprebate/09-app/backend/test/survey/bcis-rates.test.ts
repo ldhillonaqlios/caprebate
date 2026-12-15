@@ -315,3 +315,40 @@ describe('6 · item 6 — section 562 the residual way, beside the proportional 
     app.close();
   });
 });
+
+describe('7 · Phase 164a — an estimate is labelled an estimate, not BCIS', () => {
+  test('ESTIMATE is accepted as a source, any other word is refused, and the report labels it and says so in words', async () => {
+    const app = await world();
+    const a = pack(app, 'G');
+    withEnv({ data: true, index: true }, () => {
+      const line = electrical(app, a.job).id;
+      const refused = SP.saveLine(deps(app), SAM, a.job, { line, qty: '', rate: '300', qpct: '', pool: '', reason: 'x', rate_basis: 'GUESS', rate_ref: 'a guess', rate_priced_at: '2025-06-01', seq: seq(app, a.job) });
+      assert.deepEqual([refused.ok, (refused as { field?: string }).field], [false, 'rate_basis']);
+      ok(SP.saveLine(deps(app), SAM, a.job, { line, qty: '', rate: '300', qpct: '', pool: '', reason: 'Estimate from the element average',
+        rate_basis: 'ESTIMATE', rate_ref: 'Median share of BCIS element 5.8, health centres, 2Q 2025. Surveyor to check', rate_priced_at: '2025-06-01', seq: seq(app, a.job) }));
+      assert.equal(electrical(app, a.job).rate_pence.source?.basis?.kind, 'ESTIMATE');
+      ok(approve(app, a.job));
+      const kept = A.approvedVersion(deps(app), ADMIN, a.job, 1)!;
+      const m = REP.reportModel(kept.snapshot, kept.row.fingerprint);
+      assert.equal(m.groups[0]!.rows[0]!.rate_chip.words, 'ESTIMATE', 'never BCIS');
+      assert.match(m.rate_sources.map((r) => r.words).join('\n'), /Estimate, surveyor to check: Median share of BCIS element 5\.8/);
+      assert.equal(m.estimates, true);
+      assert.equal(m.test_rates, false);
+      assert.match(String(REP.reportHtml(m, { pdf: null })), /<b>Estimates\.<\/b> Some rates in this report are estimates/);
+      assert.ok(REP.reportPdf(m).bytes.length > 1000);
+    });
+    app.close();
+  });
+  test('a report with no estimate does not carry the notice', async () => {
+    const app = await world();
+    const a = pack(app, 'H');
+    withEnv({ data: true, index: true }, () => {
+      ok(approve(app, a.job));
+      const kept = A.approvedVersion(deps(app), ADMIN, a.job, 1)!;
+      const m = REP.reportModel(kept.snapshot, kept.row.fingerprint);
+      assert.equal(m.estimates, false);
+      assert.doesNotMatch(String(REP.reportHtml(m, { pdf: null })), /<b>Estimates\.<\/b>/);
+    });
+    app.close();
+  });
+});

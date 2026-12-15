@@ -92,6 +92,8 @@ export type ReportModel = {
   readonly rate_sources: readonly { readonly label: string; readonly words: string }[];
   /** True where any rate is a test rate (invented figures, not BCIS): the report says so at the top. */
   readonly test_rates: boolean;
+  /** Some rate is an estimate worked out from other evidence, not a price for the item: the report says so. */
+  readonly estimates: boolean;
 };
 
 export const PURCHASE_LEDE = 'When you buy a building, its price is split three ways. There is the land, the building itself, and the fixtures that qualify for tax relief. The law says how (section 562 of the Capital Allowances Act 2001). We share it out by what each part would cost to build again today.';
@@ -148,7 +150,7 @@ function rateChip(s: Source | null): Chip {
   const b = s?.basis ?? null;
   if (s === null || s === undefined) return { kind: 'NONE', words: '' };
   if (b === null || b === undefined) return { kind: 'SURVEYOR', words: 'No source' };
-  const words = b.kind === 'BCIS' ? 'BCIS' : b.kind === 'TEST_PLACEHOLDER' ? 'TEST RATE' : b.kind === 'QS_SCHEDULE' ? 'QS schedule' : b.kind === 'CONTRACTOR_INVOICE' ? 'Invoice' : 'Price book';
+  const words = b.kind === 'BCIS' ? 'BCIS' : b.kind === 'TEST_PLACEHOLDER' ? 'TEST RATE' : b.kind === 'QS_SCHEDULE' ? 'QS schedule' : b.kind === 'CONTRACTOR_INVOICE' ? 'Invoice' : b.kind === 'ESTIMATE' ? 'ESTIMATE' : 'Price book';
   return { kind: s.kind === 'DRAFT' ? 'DRAFT' : 'SURVEYOR', words };
 }
 
@@ -325,6 +327,7 @@ function reportModelAsMade(x: Snapshot, fingerprint: string, ctx: ReturnContext)
     rate_sources: [{ label: 'The whole-building rate', words: rateSourceWords(iv.building_rate_pence.source) },
       ...live.filter((l) => l.rate_pence.value !== null).map((l) => ({ label: l.label, words: rateSourceWords(l.rate_pence.source) }))],
     test_rates: [iv.building_rate_pence, ...live.map((l) => l.rate_pence)].some((v) => v.source?.basis?.kind === 'TEST_PLACEHOLDER'),
+    estimates: [iv.building_rate_pence, ...live.map((l) => l.rate_pence)].some((v) => v.source?.basis?.kind === 'ESTIMATE'),
   };
 }
 
@@ -398,6 +401,7 @@ export function reportHtml(m: ReportModel, links: { pdf: string | null }): Safe 
     <section class="rp-sheet">
       <h2 class="rp-h"><span>01</span>How the figure is worked out</h2>
       ${m.test_rates ? h`<p class="rp-test" role="note"><b>Test rates.</b> Some rates in this report are invented test figures, not BCIS. It is not a real valuation.</p>` : raw('')}
+      ${m.estimates ? h`<p class="rp-test" role="note"><b>Estimates.</b> Some rates in this report are estimates worked out from other evidence, not prices for the item itself. Each is marked ESTIMATE and is for the surveyor to check.</p>` : raw('')}
       <p class="rp-lede">${m.method_lede}</p>
       <ol class="rp-flow">${m.flow.map((f, i) => h`<li${i === m.flow.length - 1 ? raw(' class="rp-end"') : raw('')}>${f.label}<b>${f.value}</b><small>${f.note}</small></li>`)}</ol>
       <div class="rp-calc"><p><b>The sum, in full.</b> ${m.sum_words.join(' ')}</p></div>
@@ -635,6 +639,7 @@ export function reportPdf(m: ReportModel): { bytes: Uint8Array; unshown: number 
   c.heading('01', 'How the figure is worked out');
   // A report with any test rate says so before anything else in the method.
   if (m.test_rates) c.para('TEST RATES. Some rates in this report are invented test figures, not BCIS. It is not a real valuation.', { size: 11, color: C.ink, after: 8 });
+  if (m.estimates) c.para('ESTIMATES. Some rates in this report are estimates worked out from other evidence, not prices for the item itself. Each is marked ESTIMATE and is for the surveyor to check.', { size: 11, color: C.ink, after: 8 });
   c.para(m.method_lede, { size: 11, color: C.ink, after: 12 });
   const boxW = W / m.flow.length;
   m.flow.forEach((f, i) => {

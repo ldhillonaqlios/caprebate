@@ -315,7 +315,7 @@ const CM = createRequire(import.meta.url)('./costing/cost-model.cjs') as {
 
 /** A rate's structured source: what it is, its reference, the day it is priced at, and how a BCIS draft was made. */
 export type RateBasis = {
-  readonly kind: 'BCIS' | 'QS_SCHEDULE' | 'CONTRACTOR_INVOICE' | 'PRICE_BOOK' | 'TEST_PLACEHOLDER';
+  readonly kind: 'BCIS' | 'QS_SCHEDULE' | 'CONTRACTOR_INVOICE' | 'PRICE_BOOK' | 'ESTIMATE' | 'TEST_PLACEHOLDER';
   readonly ref: string;
   readonly priced_at: string | null;
   readonly location?: { readonly area: string | null; readonly factor: number } | null;
@@ -324,7 +324,7 @@ export type RateBasis = {
 
 export const BASIS_WORDS: Readonly<Record<RateBasis['kind'], string>> = Object.freeze({
   BCIS: 'BCIS', QS_SCHEDULE: 'Quantity surveyor’s priced schedule', CONTRACTOR_INVOICE: 'Contractor’s invoice or final account',
-  PRICE_BOOK: 'Price book', TEST_PLACEHOLDER: 'TEST RATE — not BCIS',
+  PRICE_BOOK: 'Price book', ESTIMATE: 'Estimate, surveyor to check', TEST_PLACEHOLDER: 'TEST RATE — not BCIS',
 });
 
 export type BcisDraft = {
