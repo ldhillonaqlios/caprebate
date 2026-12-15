@@ -352,3 +352,78 @@ describe('7 · Phase 164a — an estimate is labelled an estimate, not BCIS', ()
     app.close();
   });
 });
+
+describe('8 · Phase 164b — the closest match, in the pack', () => {
+  const ELEMENTS2 = 'Elemental analyses - rebased to 2Q2026,,,\nBuilding function,Element,£/m2,Median\n' +
+    '"Health centres, clinics, group practice surgeries",05.04 Water installations,100,90\n"Health centres, clinics, group practice surgeries",05.06 Space heating and air conditioning,200,180\n' +
+    '"Health centres, clinics, group practice surgeries",05.07 Ventilation,120,100\n"Health centres, clinics, group practice surgeries",05.08 Electrical installations,300,280\n' +
+    '"Health centres, clinics, group practice surgeries",05.11 Fire and lightning protection,30,25\n';
+  const ITEMS = 'BCIS Schedule of rates, Minor Works 2027\nAdjustment factor 0.86. Rebased to 2Q 2026 and UK mean\nCode,Description,Unit,Rate\n' +
+    'SL015A,"Testing; survey, inspection, test and report, fire alarm system: open plan office",Item,206.26\n' +
+    'XA005A,"Anti-intruder chain link fencing: 2.4 m high",m,114.70\n' +
+    'SJ003A,"Intruder/burglar alarm with control panel, keypad, sounder, PIR: wireless system",Nr,584.75\n';
+  const DATA2 = join(dir, 'bcis-data-2.json');
+
+  /** Run `fn` with the richer BCIS data (items, medians, 05.xx codes) loaded. */
+  function withMatchData<T>(fn: () => T): T {
+    const r = B.importBcisData({ rates: { text: RATES, name: 'rates.csv' }, elements: { text: ELEMENTS2, name: 'elements2.csv' }, locations: { text: LOCATIONS, name: 'locations.csv' }, items: { text: ITEMS, name: 'items.csv' } },
+      T, {}, { CAPREBATE_BCIS_DATA_FILE: DATA2 });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const keep = [process.env.CAPREBATE_BCIS_DATA_FILE, process.env.CAPREBATE_BCIS_INDEX_FILE, process.env.CAPREBATE_COST_MODEL_TEST];
+    process.env.CAPREBATE_BCIS_DATA_FILE = DATA2; process.env.CAPREBATE_BCIS_INDEX_FILE = INDEX; delete process.env.CAPREBATE_COST_MODEL_TEST;
+    try { return fn(); } finally {
+      for (const [k, v] of [['CAPREBATE_BCIS_DATA_FILE', keep[0]], ['CAPREBATE_BCIS_INDEX_FILE', keep[1]], ['CAPREBATE_COST_MODEL_TEST', keep[2]]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v;
+      }
+    }
+  }
+  const bring = (app: App, job: string, ids: readonly string[]) => { for (const id of ids) ok(SP.setLineRemoved(deps(app), SAM, job, { line: id, reason: 'Here', seq: seq(app, job) }, false)); };
+
+  test('a line with no rate gets a proposal; nothing is entered until the surveyor accepts; the report labels what was accepted', async () => {
+    const app = await world();
+    const a = pack(app, 'I');
+    withMatchData(() => {
+      bring(app, a.job, ['LS-MP-003', 'LS-MP-005']);
+      const v0 = view(app, a.job);
+      const fire = v0.matches.find((m) => m.line === 'LS-MP-003')!;
+      assert.equal(fire.tier, 'ELEMENT', 'the only fire alarm item is a testing service, so it falls to the element');
+      const k = v0.pricing.bcis.location.factor * (v0.pricing.bcis.index.factor ?? 1);
+      assert.equal(fire.amount_pence, Math.round((Math.round((2500 * 640_500 * k) / 1000)) / 100) * 100, 'the median (25 a m²) times 640.5 m² times the pack’s own factors');
+      assert.equal(v0.lines.find((l) => l.id === 'LS-MP-003')!.rate_pence.value, null, 'proposed, not entered');
+      // The intruder alarm: BCIS prices it, but how many is not known, so there is nothing to accept yet.
+      const alarm = v0.matches.find((m) => m.line === 'LS-MP-005')!;
+      assert.deepEqual([alarm.tier, alarm.acceptable], ['ITEM', false]);
+      const refused = SP.acceptMatch(deps(app), SAM, a.job, { line: 'LS-MP-005', reason: '', seq: seq(app, a.job) });
+      assert.equal(refused.ok, false);
+      // Accept the fire alarm's: entered like any rate, as an ESTIMATE, with the surveyor's reason.
+      ok(SP.acceptMatch(deps(app), SAM, a.job, { line: 'LS-MP-003', reason: 'Closest evidence we have', seq: seq(app, a.job) }));
+      const v1 = view(app, a.job);
+      const l = v1.lines.find((x) => x.id === 'LS-MP-003')!;
+      assert.deepEqual([l.qty_milli.value, l.rate_pence.value, l.rate_pence.source?.basis?.kind], [1000, fire.amount_pence, 'ESTIMATE']);
+      assert.equal(v1.matches.find((m) => m.line === 'LS-MP-003'), undefined, 'a line with a rate gets no proposal');
+      // Give the alarm a count; now it can be accepted, as BCIS.
+      ok(SP.saveLine(deps(app), SAM, a.job, { line: 'LS-MP-005', qty: '1', rate: '', qpct: '', pool: '', reason: 'One system on site', seq: seq(app, a.job) }));
+      assert.equal(view(app, a.job).matches.find((m) => m.line === 'LS-MP-005')!.acceptable, true);
+      ok(SP.acceptMatch(deps(app), SAM, a.job, { line: 'LS-MP-005', reason: '', seq: seq(app, a.job) }));
+      const alarmLine = view(app, a.job).lines.find((x) => x.id === 'LS-MP-005')!;
+      assert.deepEqual([alarmLine.rate_pence.value, alarmLine.rate_pence.source?.basis?.kind], [58475, 'BCIS']);
+      assert.match(alarmLine.rate_pence.source?.basis?.ref ?? '', /^BCIS Schedule of rates SJ003A/);
+      // The approved report says what each is.
+      ok(approve(app, a.job));
+      const kept = A.approvedVersion(deps(app), ADMIN, a.job, 1)!;
+      const m = REP.reportModel(kept.snapshot, kept.row.fingerprint);
+      const chips = m.groups.flatMap((g) => g.rows.map((r) => r.rate_chip.words));
+      assert.ok(chips.includes('ESTIMATE') && chips.includes('BCIS'));
+      assert.equal(m.estimates, true);
+    });
+    app.close();
+  });
+
+  test('with the test system’s invented data, or no data, there are no proposals', async () => {
+    const app = await world();
+    const a = pack(app, 'J');
+    withEnv({ test: true }, () => assert.deepEqual(view(app, a.job).matches, []));
+    withEnv({}, () => assert.deepEqual(view(app, a.job).matches, []));
+    app.close();
+  });
+});

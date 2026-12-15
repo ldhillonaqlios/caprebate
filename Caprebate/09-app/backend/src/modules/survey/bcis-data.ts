@@ -36,7 +36,9 @@ import { bcisIndexTable } from './bcis-index.ts';
 import { onTestWebsite, type Env } from '../../integrations/index.ts';
 
 export type BcisType = { readonly name: string; readonly mean_pence: number; readonly median_pence: number | null; readonly sample: number | null };
-export type BcisElement = { readonly type_name: string; readonly code: string; readonly name: string; readonly rate_pence: number };
+export type BcisElement = { readonly type_name: string; readonly code: string; readonly name: string; readonly rate_pence: number; readonly median_pence?: number | null };
+/** One priced item from BCIS's Schedule of rates, as shown after BCIS's own adjustment (see `BcisData.items_note`). */
+export type BcisItem = { readonly code: string; readonly description: string; readonly unit: string; readonly rate_pence: number };
 export type BcisLocation = { readonly area: string; readonly factor: number };
 export type BcisData = {
   readonly loaded: true;
@@ -48,6 +50,11 @@ export type BcisData = {
   readonly elements: readonly BcisElement[];
   readonly locations: readonly BcisLocation[];
   readonly imported_at: string | null;
+  /** Priced items from BCIS's Schedule of rates, if imported. Used only by the closest-match engine. */
+  readonly items?: readonly BcisItem[];
+  /** What the items were adjusted for ("Minor Works 2027, factor 0.86: 2Q 2020 and Kirklees"), and the quarter's first month. */
+  readonly items_note?: string | null;
+  readonly items_base?: string | null;
 };
 
 export const DEFAULT_BCIS_DATA_FILE = '~/.caprebate-bcis-data.json';
@@ -200,10 +207,16 @@ export function parseBcisRates(text: string, file = 'the rates file'): { types: 
   return { types, base: baseOf(rows, h.at + 1) };
 }
 
-/** Elemental analyses: "Building function", "Element" ("5.8 Electrical installations") and "£/m2" (of floor). */
+/** An NRM element code with its leading zeros dropped, so BCIS's "05.08" and the fixture list's "5.8" are the same code. */
+export function normCode(raw: string): string {
+  return raw.split('.').map((p) => String(Number(p))).join('.');
+}
+
+/** Elemental analyses: "Building function", "Element" ("5.8 Electrical installations") and "£/m2" (of floor); "Median" if present. */
 export function parseBcisElements(text: string, file = 'the elements file'): { elements: BcisElement[]; base: string | null } {
   const rows = rowsOf(text);
   const h = header(rows, { type: ['building function', 'building type', 'function'], element: ['element'], rate: ['2 m2', 'm2', 'per m2', 'cost per m2', 'cost m2', 'gifa'] }, file);
+  const medCol = (rows[h.at] ?? []).map(norm).findIndex((c) => c === 'median');
   const elements: BcisElement[] = [];
   for (let i = h.at + 1; i < rows.length; i++) {
     const r = rows[i] ?? [];
@@ -213,7 +226,9 @@ export function parseBcisElements(text: string, file = 'the elements file'): { e
     if (type_name === '' || m === null) continue;
     const rate = money(r[h.col['rate'] as number] ?? '', `${file}, row ${String(i + 1)}`);
     if (rate === null) continue;
-    elements.push({ type_name, code: m[1] ?? '', name: (m[2] ?? '').trim() || (ELEMENT_NAMES[m[1] ?? ''] ?? ''), rate_pence: rate });
+    const code = normCode(m[1] ?? '');
+    const median = medCol >= 0 ? money(r[medCol] ?? '', `${file}, row ${String(i + 1)}`) : null;
+    elements.push({ type_name, code, name: (m[2] ?? '').trim() || (ELEMENT_NAMES[code] ?? ''), rate_pence: rate, median_pence: median });
   }
   if (elements.length === 0) throw new Error(`${file}: no element with a rate was found`);
   return { elements, base: baseOf(rows, h.at + 1) };
@@ -239,6 +254,30 @@ export function parseBcisLocations(text: string, file = 'the locations file'): B
   return out;
 }
 
+/**
+ * Priced items from BCIS's Schedule of rates: "Code", "Description", "Unit", "Rate". Above the header, a heading says
+ * what BCIS adjusted the rates for, with "Rebased to 2Q 2020" (the quarter), kept as the note. The rates are kept as
+ * BCIS showed them, already adjusted: they are not adjusted again.
+ */
+export function parseBcisItems(text: string, file = 'the items file'): { items: BcisItem[]; note: string | null; base: string | null } {
+  const rows = rowsOf(text);
+  const h = header(rows, { code: ['code'], description: ['description'], unit: ['unit'], rate: ['rate', 'total', 'price'] }, file);
+  const items: BcisItem[] = [];
+  for (let i = h.at + 1; i < rows.length; i++) {
+    const r = rows[i] ?? [];
+    const code = (r[h.col['code'] as number] ?? '').trim();
+    const description = (r[h.col['description'] as number] ?? '').trim();
+    const unit = (r[h.col['unit'] as number] ?? '').trim();
+    if (code === '' || description === '') continue;
+    const rate = money(r[h.col['rate'] as number] ?? '', `${file}, row ${String(i + 1)}`);
+    if (rate === null || rate <= 0) continue;
+    items.push({ code, description, unit, rate_pence: rate });
+  }
+  if (items.length === 0) throw new Error(`${file}: no item with a rate was found`);
+  const above = rows.slice(0, h.at).map((r) => r.join(' ')).join(' ').replace(/\s+/g, ' ').trim();
+  return { items, note: above === '' ? null : above.slice(0, 300), base: baseOf(rows, h.at + 1) };
+}
+
 /* ------------------------------------------------------------------ where it is kept */
 
 export function bcisDataPath(env: Record<string, string | undefined> = process.env): string {
@@ -251,7 +290,7 @@ export type BcisDataImport = { readonly ok: true; readonly path: string; readonl
   | { readonly ok: false; readonly why: string };
 
 /** Read BCIS's exports and keep them outside the repository. Any file this cannot read refuses the whole import. */
-export function importBcisData(files: { rates: { text: string; name: string }; elements?: { text: string; name: string }; locations?: { text: string; name: string } },
+export function importBcisData(files: { rates: { text: string; name: string }; elements?: { text: string; name: string }; locations?: { text: string; name: string }; items?: { text: string; name: string } },
   nowIso: string, opts: { base?: string } = {}, env: Record<string, string | undefined> = process.env, repoRoot: string = repositoryRoot()): BcisDataImport {
   const path = bcisDataPath(env);
   if (isInside(path, repoRoot)) return { ok: false, why: `BCIS's data may not be kept in the code folder (${repoRoot}). Keep it outside, or use the default: ${DEFAULT_BCIS_DATA_FILE}. The setting is CAPREBATE_BCIS_DATA_FILE` };
@@ -259,6 +298,7 @@ export function importBcisData(files: { rates: { text: string; name: string }; e
     const r = parseBcisRates(files.rates.text, basename(files.rates.name));
     const e = files.elements === undefined ? { elements: [], base: null } : parseBcisElements(files.elements.text, basename(files.elements.name));
     const l = files.locations === undefined ? [] : parseBcisLocations(files.locations.text, basename(files.locations.name));
+    const it = files.items === undefined ? null : parseBcisItems(files.items.text, basename(files.items.name));
     const base = opts.base ?? r.base ?? e.base;
     if (base === null || !/^\d{4}-(0[1-9]|1[0-2])$/.test(base)) {
       return { ok: false, why: 'the quarter the prices are rebased to was not found in the rates file. Give it: --base 2026-04 (the quarter’s first month)' };
@@ -266,8 +306,9 @@ export function importBcisData(files: { rates: { text: string; name: string }; e
     if (r.base !== null && e.base !== null && r.base !== e.base && opts.base === undefined) {
       return { ok: false, why: `the rates are rebased to ${r.base} and the elements to ${e.base}. Export both at the same quarter, or give --base` };
     }
-    const data: BcisData = { loaded: true, kind: 'BCIS', source: `BCIS, imported from ${[files.rates.name, files.elements?.name, files.locations?.name].filter((x) => x !== undefined).map((x) => basename(x)).join(', ')} on ${nowIso.slice(0, 10)}`,
-      base, types: r.types, elements: e.elements, locations: l, imported_at: nowIso };
+    const data: BcisData = { loaded: true, kind: 'BCIS', source: `BCIS, imported from ${[files.rates.name, files.elements?.name, files.locations?.name, files.items?.name].filter((x) => x !== undefined).map((x) => basename(x)).join(', ')} on ${nowIso.slice(0, 10)}`,
+      base, types: r.types, elements: e.elements, locations: l, imported_at: nowIso,
+      ...(it === null ? {} : { items: it.items, items_note: it.note, items_base: it.base }) };
     writeFileSync(path, `${JSON.stringify(data, null, 1)}\n`, { mode: 0o600 });
     return { ok: true, path, types: r.types.length, elements: e.elements.length, locations: l.length, base };
   } catch (err) {
@@ -389,7 +430,7 @@ export function bcisDrafts(o: { sector: string; area: string | null; purchase: s
   for (const id of o.lineIds) {
     const codes = NRM_OF_LINE[id];
     if (codes === undefined) continue;
-    const els = codes.map((c) => d.elements.find((e) => norm(e.type_name) === norm(type.name) && e.code === c));
+    const els = codes.map((c) => d.elements.find((e) => norm(e.type_name) === norm(type.name) && normCode(e.code) === c));
     if (els.some((e) => e === undefined)) continue;
     const sum = els.reduce((a, e) => a + (e?.rate_pence ?? 0), 0);
     const names2 = els.map((e) => `${e?.code ?? ''} ${e?.name ?? ''}`.trim()).join(' + ');

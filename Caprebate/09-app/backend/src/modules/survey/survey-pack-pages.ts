@@ -5,6 +5,7 @@
  *   GET  /staff/survey/{job}/pack?ch=10[&edit=LINE|&add=1]    a chapter (an edit form opens in place, no script)
  *   POST /staff/survey/{job}/pack/value      one of the four values that belong to the whole pack
  *   POST /staff/survey/{job}/pack/line       a line's how much, rate, share and pool
+ *   POST /staff/survey/{job}/pack/match      accept the closest BCIS match on a line
  *   POST /staff/survey/{job}/pack/revert     our draft back on a line
  *   POST /staff/survey/{job}/pack/remove     take a line out
  *   POST /staff/survey/{job}/pack/restore    put it back
@@ -84,7 +85,7 @@ export async function handleSurveyPack(
     res.end(versionPage(d, actor, v, kept));
     return 'handled';
   }
-  const m = /^\/staff\/survey\/([A-Za-z0-9-]+)\/pack(\/value|\/extra|\/line|\/revert|\/remove|\/restore|\/add|\/property|\/legal|\/details|\/approve|\/site-plan|\/words|\/works|\/location)?$/.exec(url.pathname);
+  const m = /^\/staff\/survey\/([A-Za-z0-9-]+)\/pack(\/value|\/extra|\/line|\/match|\/revert|\/remove|\/restore|\/add|\/property|\/legal|\/details|\/approve|\/site-plan|\/words|\/works|\/location)?$/.exec(url.pathname);
   if (m === null) return 'not-mine';
   const job = m[1] ?? '';
   const act = m[2]?.slice(1);
@@ -134,6 +135,7 @@ export async function handleSurveyPack(
     // The surveyor's own words in chapters 5, 8, 11, 14, 16, 19, 20 and 22 (src/modules/survey/pack-words.ts).
     case 'words': r = savePackWords(deps, actor, job, { field: f.get('field') ?? '', words: f.get('words') ?? '', reason, seq }); break;
     case 'line': r = P.saveLine(deps, actor, job, { line, qty: f.get('qty') ?? '', rate: f.get('rate') ?? '', qpct: f.get('qpct') ?? '', pool: f.get('pool') ?? '', reason, seq, ...src }); break;
+    case 'match': r = P.acceptMatch(deps, actor, job, { line, reason, seq }); break;
     case 'revert': r = P.revertLine(deps, actor, job, { line, reason, seq }); break;
     case 'remove': r = P.setLineRemoved(deps, actor, job, { line, reason, seq }, true); break;
     case 'restore': r = P.setLineRemoved(deps, actor, job, { line, reason, seq }, false); break;
@@ -850,6 +852,7 @@ function editRow(v: P.PackView, l: P.ViewLine, ch: number): Safe {
       <p class="help">What you type is stamped with your name and kept. Our draft stays in the record beside it.</p>
       <div class="sendrow"><button class="cta" type="submit">Save — every total follows</button><a href="${base(v.job.id)}?ch=10#l-${l.id}">Cancel</a></div>
     </form>
+    ${matchBox(v, l, ch)}
     <div class="pk-side-forms">
       <form method="post" action="${base(v.job.id)}/remove" class="inline">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}">
         <label class="vh" for="rm-${l.id}">Why take it out?</label><input id="rm-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" required placeholder="Why take it out? For example: not in this building">
@@ -858,6 +861,23 @@ function editRow(v: P.PackView, l: P.ViewLine, ch: number): Safe {
         <label class="vh" for="rv-${l.id}">Why put our draft back?</label><input id="rv-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" required placeholder="Why put our draft back?">
         <button class="btn-quiet" type="submit">Put our draft back</button></form>`}
     </div></td></tr>`;
+}
+
+const MATCH_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  ITEM: 'A BCIS item price', RELATED_ITEM: 'A nearby BCIS item (an estimate)', ELEMENT: 'A share of a BCIS element (an estimate)',
+  INSIDE: 'Probably counted already', NONE: 'No match in BCIS',
+});
+
+/** The closest BCIS evidence for a line with no rate: what it is, in words, and a button to use it. Never entered unasked. */
+function matchBox(v: P.PackView, l: P.ViewLine, ch: number): Safe {
+  const m = v.matches.find((x) => x.line === l.id);
+  if (m === undefined) return raw('');
+  return h`<div class="pk-match"><h3>Closest match in BCIS</h3>
+    <p><b>${MATCH_WORDS[m.tier] ?? m.tier}</b>${m.confidence === 'NONE' ? raw('') : h` · ${m.confidence === 'HIGH' ? 'a good match' : m.confidence === 'MEDIUM' ? 'a fair match' : 'a weak match'}`}</p>
+    <p>${m.words}</p>
+    ${m.acceptable ? h`<form method="post" action="${base(v.job.id)}/match" class="inline">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}">
+      <label class="vh" for="mt-${l.id}">Why use it?</label><input id="mt-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" placeholder="Why use it? (optional)">
+      <button class="btn-quiet" type="submit">Use this match</button></form>` : raw('')}</div>`;
 }
 
 function addForm(v: P.PackView, ch: number, open: boolean): Safe {

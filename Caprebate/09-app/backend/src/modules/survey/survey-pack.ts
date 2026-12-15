@@ -39,6 +39,7 @@ import { applyGrants, payerReduces, type GrantReading, type GrantSwitches } from
 import { moneyReadingsHere, type MoneyReadings } from '../../shared/index.ts';
 import { acquisitionDateReading, elementName, latestFacts, packGrantsFor } from '../claims/index.ts';
 import { bcisDataHere, bcisDrafts, bcisLocationNamed, indexBetween, type BcisDraft, type RateBasis } from './bcis-data.ts';
+import { matchLines, type Match } from './match-engine.ts';
 import { councilAreaOf, floorAreaForSite, pricePaidSale, propertyTenure, siteAreaFlag, siteAreaOf } from '../claims/index.ts';
 import { shippedGrantSwitches } from './grant-checks.ts';
 import { getRegisterRecordsFieldsJsonObtainedAtByBusinessIdSourceId4, listRegisterRecordsFieldsJsonPropertyIdByBusinessIdSourceId2 } from '../../integrations/index.ts';
@@ -239,6 +240,8 @@ export type PackView = {
   readonly purchase_w3: boolean;
   /** How the rates are priced — the BCIS drafts, one day, their sources, and section 562 both ways. */
   readonly pricing: Pricing;
+  /** The closest BCIS evidence for lines with no rate (src/modules/survey/match-engine.ts). Proposals only: nothing is entered until the surveyor accepts. */
+  readonly matches: readonly Match[];
   /** The money added to or taken off the purchase, in words and pence. */
   readonly money: PackMoney;
   /** Of the purchase's main pool, what has an expected life of 25 years or more (s.91) — the
@@ -652,8 +655,15 @@ export function packView(d: PackDeps, actor: Actor, job_id: string): PackView {
   // The legal check is the purchase's. Failed, with work since, it stops the purchase only.
   const purchaseW3 = applies && works.length > 0 && legalVerdictForJob(d.db, job.id, d.now())?.level === 'RED';
 
+  // The closest BCIS evidence for lines with no rate. Only real BCIS data: the test system's invented figures have none.
+  const matchData = bcisDataHere();
+  const matches: readonly Match[] = matchData.data === null || matchData.data.kind !== 'BCIS' || bcis.type_name === null || property === null ? [] : matchLines(
+    lines.map((l) => ({ id: l.id, removed: l.removed, qty_milli: l.qty_milli.value, rate_pence: l.rate_pence.value,
+      cost_pence: l.qty_milli.value !== null && l.rate_pence.value !== null ? Math.round((l.qty_milli.value * l.rate_pence.value) / 1000) : null })),
+    { data: matchData.data, type_name: bcis.type_name, gia_milli: inputs.gia_milli_m2.value, k: bcis.location.factor * (bcis.index.factor ?? 1), priced_at: bcis.priced_at });
+
   return {
-    job, pack_id: pack?.id ?? null, property, property_choices: choices,
+    job, pack_id: pack?.id ?? null, property, property_choices: choices, matches,
     inputs, lines, sums: combined(reading.sums, applies && !purchaseW3, works, onClaim.filter((g) => g.paid_to !== 'PAST_OWNER' && (g.event_id === null || g.event_id === undefined)).length), grants, vat, shared_area, cost,
     events, purchase_applies: applies, purchase_sums: reading.sums, works, purchase_w3: purchaseW3, pricing, money: moneyView, leads,
     long_life: resolve(null, 'long_life', none),
@@ -926,6 +936,24 @@ export function saveLine(d: PackDeps, actor: Actor, job_id: string, f: LineForm)
     audit(d, actor, view, 'line', l.id, changed);
     return { ok: true };
   });
+}
+
+/**
+ * ACCEPT THE CLOSEST MATCH. The engine proposes (src/modules/survey/match-engine.ts); this is the surveyor saying yes. It is read
+ * again here, never taken from the page, and entered through `saveLine` like any typed rate: their name, their reason,
+ * and the source type (BCIS for an item that is this very thing, ESTIMATE for anything nearer or wider).
+ */
+export function acceptMatch(d: PackDeps, actor: Actor, job_id: string, f: { line: string; reason: string; seq: string }): PackResult {
+  const view = packView(d, actor, job_id);
+  const m = view.matches.find((x) => x.line === f.line);
+  if (m === undefined || !m.acceptable || m.basis === null || m.rate_pence === null || m.qty_milli === null) {
+    return { ok: false, field: 'line', why: 'There is no match to accept for this line.' };
+  }
+  const day = view.pricing.bcis.priced_at ?? view.pricing.purchase;
+  if (day === null) return { ok: false, field: 'line', why: 'The purchase date is not known, so the match has no day to be priced at.' };
+  const reason = f.reason.trim() === '' ? `Accepted the closest BCIS match (${m.tier.toLowerCase().replace('_', ' ')}): ${m.matched}`.slice(0, 500) : f.reason;
+  return saveLine(d, actor, job_id, { line: f.line, qty: String(m.qty_milli / 1000), rate: (m.rate_pence / 100).toFixed(2), qpct: '', pool: '', reason, seq: f.seq,
+    rate_basis: m.basis, rate_ref: m.ref, rate_priced_at: day });
 }
 
 /** Put our draft back for every value on a line the surveyor had set. */
