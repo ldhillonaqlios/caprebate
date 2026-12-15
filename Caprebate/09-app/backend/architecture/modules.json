@@ -1546,6 +1546,10 @@
    "area": "survey",
    "kind": "logic"
   },
+  "src/modules/survey/match-engine.ts": {
+   "area": "survey",
+   "kind": "logic"
+  },
   "src/modules/survey/nav.ts": {
    "area": "survey",
    "kind": "other"

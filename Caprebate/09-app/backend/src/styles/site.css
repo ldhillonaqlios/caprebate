@@ -433,6 +433,8 @@ dl.pk-dl{display:block;margin:0}.pk-dl div{display:flex;justify-content:space-be
 @media (max-width:640px){.rp-plan{grid-template-columns:1fr}.rp-plan-map{max-width:320px}}
 .rp-seal{flex:none;width:50px;height:50px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;color:var(--ink)}
 .rp-note{font-size:13px;color:var(--mut)}
+.rp-url,.pk-web li{overflow-wrap:anywhere}
+.rp-url{color:var(--mut);font-size:12px}
 .rp-h{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:.4rem;margin:0 0 1rem;font-size:26px}
 .rp-h span{font-family:"Bookman Old Style","Roboto Slab",Georgia,"Times New Roman",serif;font-weight:800;color:var(--rp-mp);font-size:15px;letter-spacing:.1em}
 .rp-sheet .rp-h:not(:first-child){margin-top:2rem}

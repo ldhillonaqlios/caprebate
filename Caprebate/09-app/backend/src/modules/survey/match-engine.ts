@@ -6,6 +6,10 @@
  * proposes it, in four tiers, each labelled so a reader can tell what it is:
  *
  *   ITEM          BCIS prices this very item (its Schedule of rates). Source type BCIS.
+ *   WEB           Prices found online for this line, each recorded with its page and day (Phase 164c). The median, before
+ *                 VAT, at the day it was seen: the pack brings it back to the purchase date by the BCIS index, as it does any
+ *                 rate priced at another day. Source type ESTIMATE. It comes after an exact BCIS item (BCIS is the price
+ *                 book) and before a nearby item or an element share, since it is a price for this very thing.
  *   RELATED_ITEM  BCIS prices a nearby item. The difference is said. Source type ESTIMATE.
  *   ELEMENT       No item. The average for the building element the line sits in, as a lump sum shared by the lines
  *                 that sit in it. A ceiling, not a price. Source type ESTIMATE.
@@ -26,7 +30,7 @@ import { baseWords, normCode, type BcisData, type BcisItem } from './bcis-data.t
 
 export const ESTIMATE_STATISTIC: 'median' | 'mean' = 'median';
 
-export type MatchTier = 'ITEM' | 'RELATED_ITEM' | 'ELEMENT' | 'INSIDE' | 'NONE';
+export type MatchTier = 'ITEM' | 'WEB' | 'RELATED_ITEM' | 'ELEMENT' | 'INSIDE' | 'NONE';
 
 export type MatchRule = {
   /** The fixture list's id. */
@@ -89,8 +93,26 @@ export type MatchLine = {
   readonly cost_pence: number | null;
 };
 
+/** One price found online for a line (survey_pack_web_evidence, migration 126). */
+export type WebPrice = {
+  readonly id: string;
+  readonly line: string;
+  readonly what: string;
+  /** In pence, one unit of `per`, as the page showed it. */
+  readonly price_pence: number;
+  readonly per: 'ITEM' | 'SYSTEM' | 'M2' | 'M' | 'POINT';
+  readonly vat: 'EXCL' | 'INCL' | 'UNKNOWN';
+  readonly kind: 'PRODUCT_PRICE' | 'COST_GUIDE' | 'SUPPLIER_QUOTE_PUBLISHED';
+  readonly source_name: string;
+  readonly seen_on: string;
+};
+
 export type MatchContext = {
   readonly data: BcisData;
+  /** Prices found online, for any lines. */
+  readonly evidence?: readonly WebPrice[];
+  /** The factor that brings a price at the given day back to the pack's day, or null where the index cannot. */
+  readonly index_back?: (from: string) => number | null;
   /** The BCIS building function the pack is priced for. */
   readonly type_name: string;
   readonly gia_milli: number | null;
@@ -121,6 +143,8 @@ export type Match = {
   readonly ceiling: boolean;
   /** Whether the surveyor can accept it as it stands. */
   readonly acceptable: boolean;
+  /** The day to enter the rate at where it is not the pack's usual day (a price found online is priced the day it was seen). */
+  readonly priced_at?: string | null;
 };
 
 const pounds = (p: number) => `£${(p / 100).toLocaleString('en-GB', { maximumFractionDigits: 2, minimumFractionDigits: p % 100 === 0 ? 0 : 2 })}`;
@@ -157,6 +181,69 @@ function refFor(parts: readonly string[]): string {
   return s.length <= 200 ? s : `${s.slice(0, 197)}...`;
 }
 
+
+/* ---- PRICES FOUND ONLINE (Phase 164c) ---- */
+
+/** The standard rate of VAT. A price that includes it is taken back to the price before it. */
+const VAT_RATE_PCT = 20;
+const UNIT_WORDS: Readonly<Record<WebPrice['per'], string>> = Object.freeze({ ITEM: 'each', SYSTEM: 'for a system', M2: 'a square metre', M: 'a metre', POINT: 'a point' });
+const UNIT_SHORT: Readonly<Record<WebPrice['per'], string>> = Object.freeze({ ITEM: 'item', SYSTEM: 'system', M2: 'm2', M: 'metre', POINT: 'point' });
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+export const dayWords = (iso: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m === null ? iso : `${String(Number(m[3]))} ${MONTHS[Number(m[2]) - 1] ?? ''} ${m[1]}`;
+};
+
+/** A page's price before VAT, in pence. */
+export const beforeVat = (e: Pick<WebPrice, 'price_pence' | 'vat'>): number => (e.vat === 'INCL' ? Math.round((e.price_pence * 100) / (100 + VAT_RATE_PCT)) : e.price_pence);
+
+/** The median; the middle two are averaged where there are two. */
+function medianOf(nums: readonly number[]): number {
+  const a = nums.slice().sort((x, y) => x - y);
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 === 1 ? (a[mid] as number) : Math.round(((a[mid - 1] as number) + (a[mid] as number)) / 2);
+}
+
+type WebResult = { readonly m: Match; readonly back_pence: number | null } | { readonly note: string };
+
+/**
+ * The proposal from prices found online for one line. Prices that do not say whether VAT is in them are kept but not
+ * used. Prices in different units are not mixed: the biggest group is used, and a tie means no proposal. The median of
+ * what is left, before VAT, is the rate. One price is a weak match; two or more from two different places a fair one.
+ */
+function webFor(line: MatchLine, rows: readonly WebPrice[], ctx: MatchContext): WebResult | null {
+  if (rows.length === 0) return null;
+  const usable = rows.filter((r) => r.vat !== 'UNKNOWN');
+  const unknown = rows.length - usable.length;
+  const unknownNote = unknown === 0 ? '' : `${String(unknown)} online price${unknown === 1 ? '' : 's'} left out: the page does not say if VAT is in ${unknown === 1 ? 'it' : 'them'}.`;
+  if (usable.length === 0) return { note: unknownNote };
+  const groups = new Map<WebPrice['per'], WebPrice[]>();
+  for (const r of usable) groups.set(r.per, [...(groups.get(r.per) ?? []), r]);
+  const sizes = [...groups.values()].map((g) => g.length).sort((a, b) => b - a);
+  if (sizes.length > 1 && sizes[0] === sizes[1]) return { note: `Online prices are in different units, so none is used. Withdraw the ones that do not fit, or find more in one unit.${unknownNote === '' ? '' : ` ${unknownNote}`}` };
+  const group = [...groups.values()].sort((a, b) => b.length - a.length)[0] as WebPrice[];
+  const per = (group[0] as WebPrice).per;
+  const mid = medianOf(group.map(beforeVat));
+  const day = group.map((g) => g.seen_on).sort().pop() as string;
+  const qty_milli = per === 'SYSTEM' ? 1000 : line.qty_milli;
+  const amount = qty_milli === null ? null : Math.round((mid * qty_milli) / 1000);
+  const names = [...new Set(group.map((g) => g.source_name))];
+  const supplyOnly = group.every((g) => g.kind === 'PRODUCT_PRICE');
+  const confidence = group.length >= 2 && names.length >= 2 ? 'MEDIUM' : 'LOW';
+  const shown = names.slice(0, 3).map((n) => clip(n, 30)).join(', ') + (names.length > 3 ? ` and ${String(names.length - 3)} more` : '');
+  const ref = refFor([`Online prices seen ${dayWords(day)}: ${shown}`, `${group.length > 1 ? 'Median' : 'Price'} ${pounds(mid)} before VAT, ${UNIT_SHORT[per]}`, supplyOnly ? 'Supply only, fitting not included' : '']);
+  const lastDay = group.map((g) => g.seen_on).sort()[0] as string;
+  const span = lastDay === day ? `seen on ${dayWords(day)}` : `seen from ${dayWords(lastDay)} to ${dayWords(day)}`;
+  const words = `${group.length === 1 ? 'One price was' : `${String(group.length)} prices were`} found online, ${span}. ${group.length === 1 ? 'It is' : 'The median is'} ${pounds(mid)} ${UNIT_WORDS[per]}, before VAT. `
+    + `${supplyOnly ? 'It is the product only, not fitting. ' : ''}${amount === null ? 'Record how many there are. ' : `For ${per === 'SYSTEM' ? 'one system' : String((qty_milli ?? 0) / 1000)} that is ${pounds(amount)}. `}`
+    + `It is the price on that day. The pack brings it back to the purchase date by the BCIS index. Open the pages and check them before you use it.${unknownNote === '' ? '' : ` ${unknownNote}`}`;
+  const factor = ctx.index_back === undefined ? null : ctx.index_back(day);
+  return { back_pence: amount === null || factor === null ? null : Math.round(amount * factor),
+    m: { line: line.id, tier: 'WEB', qty_milli, rate_pence: mid, amount_pence: amount, basis: 'ESTIMATE', ref, words, matched: clip((group[0] as WebPrice).what, 160),
+      difference: supplyOnly ? 'a product price, fitting not included' : '', confidence, ceiling: false, acceptable: amount !== null && mid > 0, priced_at: day } };
+}
+
 /**
  * The proposals for every line that has no rate. Lines in one family share one element's average, so the answer for a line
  * does not depend on which of its family has been accepted first: what is already priced, or proposed by item, is taken
@@ -169,14 +256,20 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
   const open = (l: MatchLine | undefined): l is MatchLine => l !== undefined && !l.removed && l.rate_pence === null;
 
   // Pass 1: the item tiers.
-  type Pass1 = { rule: MatchRule; line: MatchLine; item: BcisItem | null; amount: number | null };
+  type Pass1 = { rule: MatchRule; line: MatchLine; item: BcisItem | null; amount: number | null; web: WebResult | null };
   const pass1: Pass1[] = [];
   for (const rule of MATCH_RULES) {
     const line = byId.get(rule.line);
     if (line === undefined || line.removed) continue;
     const found = rule.item === undefined ? null : middle(candidateItems(rule.item, items));
     const amount = found === null || line.qty_milli === null ? null : Math.round((found.rate_pence * line.qty_milli) / 1000);
-    pass1.push({ rule, line, item: found, amount });
+    pass1.push({ rule, line, item: found, amount, web: webFor(line, (ctx.evidence ?? []).filter((e) => e.line === line.id), ctx) });
+  }
+  // A line with prices found online but no rule of its own is still proposed.
+  for (const id of new Set((ctx.evidence ?? []).map((e) => e.line))) {
+    const line = byId.get(id);
+    if (line === undefined || line.removed || pass1.some((p) => p.line.id === id)) continue;
+    pass1.push({ rule: { line: id }, line, item: null, amount: null, web: webFor(line, (ctx.evidence ?? []).filter((e) => e.line === id), ctx) });
   }
 
   // The element envelope for each family, and what is already taken out of it.
@@ -198,10 +291,15 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
   for (const p of pass1) {
     const { rule, line } = p;
     if (!open(line)) continue;
+    // An exact BCIS item with a count wins; after it, prices found online for this very line.
+    const itemWins = rule.item !== undefined && rule.item.same && p.item !== null && p.amount !== null;
+    if (!itemWins && p.web !== null && 'm' in p.web) { out.push(p.web.m); continue; }
+    const note = p.web !== null && 'note' in p.web ? p.web.note : '';
+    const emit = (m: Match): void => { out.push(note === '' ? m : { ...m, words: `${m.words} ${note}` }); };
     // INSIDE
     if (rule.inside !== undefined) {
       const other = byId.get(rule.inside.line);
-      out.push({ line: line.id, tier: 'INSIDE', qty_milli: null, rate_pence: null, amount_pence: 0, basis: null, ref: '', matched: rule.inside.line,
+      emit({ line: line.id, tier: 'INSIDE', qty_milli: null, rate_pence: null, amount_pence: 0, basis: null, ref: '', matched: rule.inside.line,
         words: `${rule.inside.why}. Check that it is not counted twice before you add anything.${other !== undefined && other.cost_pence === null ? ' That line has no cost yet.' : ''}`,
         difference: '', confidence: 'NONE', ceiling: false, acceptable: false });
       continue;
@@ -215,7 +313,7 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
       const words = same
         ? `BCIS prices this item: ${it.description}. It is ${pounds(it.rate_pence)} each${p.amount === null ? '. Record how many there are' : `, ${pounds(p.amount)} for ${String(line.qty_milli === null ? 0 : line.qty_milli / 1000)}`}.`
         : `BCIS prices a nearby item: ${it.description}. It is ${pounds(it.rate_pence)} each${p.amount === null ? '. Record how many there are' : `, ${pounds(p.amount)} for ${String(line.qty_milli === null ? 0 : line.qty_milli / 1000)}`}. It is not the same: ${rule.item.difference}.`;
-      out.push({ line: line.id, tier: same ? 'ITEM' : 'RELATED_ITEM', qty_milli: line.qty_milli, rate_pence: it.rate_pence, amount_pence: p.amount,
+      emit({ line: line.id, tier: same ? 'ITEM' : 'RELATED_ITEM', qty_milli: line.qty_milli, rate_pence: it.rate_pence, amount_pence: p.amount,
         basis: same ? 'BCIS' : 'ESTIMATE', ref, words, matched: `${it.code} ${it.description}`.slice(0, 160), difference: same ? '' : rule.item.difference,
         confidence: same ? 'HIGH' : 'MEDIUM', ceiling: false, acceptable: p.amount !== null });
       continue;
@@ -225,7 +323,7 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
       const env = envelope(rule.element.code);
       const fam = rule.family === undefined ? [p] : families.get(rule.family) ?? [p];
       if (env === null) {
-        out.push({ line: line.id, tier: 'NONE', qty_milli: null, rate_pence: null, amount_pence: null, basis: null, ref: '', matched: '',
+        emit({ line: line.id, tier: 'NONE', qty_milli: null, rate_pence: null, amount_pence: null, basis: null, ref: '', matched: '',
           words: `BCIS has no item for this, and the data has no average for ${rule.element.name}${ctx.gia_milli === null ? ' (or no floor area is recorded)' : ''}. Get a quotation.`,
           difference: '', confidence: 'NONE', ceiling: false, acceptable: false });
         continue;
@@ -236,6 +334,7 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
       for (const q of fam) {
         if (q.line.removed) continue;
         if (q.line.rate_pence !== null && q.line.cost_pence !== null) taken += q.line.cost_pence;
+        else if (q.web !== null && 'm' in q.web && !(q.rule.item?.same === true && q.item !== null && q.amount !== null)) taken += q.web.back_pence ?? 0;
         else if (q.item !== null && q.amount !== null) taken += q.amount;
         else if (q.item === null) needing += 1;   // matched by item with no count yet: it leaves the element alone
       }
@@ -244,13 +343,13 @@ export function matchLines(lines: readonly MatchLine[], ctx: MatchContext): Matc
       const ceiling = true;
       const stat_words = env.used === 'median' ? 'median' : stat === 'median' ? 'mean (the data has no median)' : 'mean';
       const ref = refFor([`Share of BCIS element ${rule.element.code} ${rule.element.name}, ${ctx.type_name}, ${ctx.data.base === '' ? '' : baseWords(ctx.data.base)}`, `${stat_words.charAt(0).toUpperCase()}${stat_words.slice(1)}, lump sum, a ceiling`, rule.item !== undefined ? 'No matching BCIS item' : '']);
-      out.push({ line: line.id, tier: 'ELEMENT', qty_milli: 1000, rate_pence: share, amount_pence: share, basis: 'ESTIMATE', ref,
+      emit({ line: line.id, tier: 'ELEMENT', qty_milli: 1000, rate_pence: share, amount_pence: share, basis: 'ESTIMATE', ref,
         words: `BCIS has no item for this. The ${stat_words} for ${rule.element.name} is ${pounds(env.pence)} for the whole building. ${needing > 1 ? `${String(needing)} lines share it, so each gets` : 'This line gets'} ${pounds(share)}. It is a ceiling, not a price. Get a quotation if you can.`,
         matched: `Element ${rule.element.code} ${rule.element.name}`, difference: 'a share of a whole element, not a price for this item', confidence: 'LOW', ceiling, acceptable: share > 0 });
       continue;
     }
     // NONE
-    out.push({ line: line.id, tier: 'NONE', qty_milli: null, rate_pence: null, amount_pence: null, basis: null, ref: '', matched: '',
+    emit({ line: line.id, tier: 'NONE', qty_milli: null, rate_pence: null, amount_pence: null, basis: null, ref: '', matched: '',
       words: 'Nothing in BCIS fits this. No number is made up. Get a quotation.', difference: '', confidence: 'NONE', ceiling: false, acceptable: false });
   }
   return out;

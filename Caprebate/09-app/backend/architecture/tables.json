@@ -158,6 +158,8 @@
   "survey_pack_entries": "survey",
   "survey_pack_legal_answers": "survey",
   "survey_pack_reads": "survey",
+  "survey_pack_web_evidence": "survey",
+  "survey_pack_web_withdrawn": "survey",
   "survey_pack_words": "survey",
   "survey_packs": "survey",
   "survey_photo_sorts": "survey",

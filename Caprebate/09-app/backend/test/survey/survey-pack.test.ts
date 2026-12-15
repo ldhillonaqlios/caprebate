@@ -373,3 +373,61 @@ describe('the pack', () => {
     }
   });
 });
+
+describe('Phase 164c: prices found online, on the pack page', () => {
+  const form = (o: Record<string, string> = {}): Record<string, string> => ({ line: 'LS-SR-002', what: 'Wireless fire alarm system, 12 devices', price: '1,200', per: 'SYSTEM', vat: 'INCL', kind: 'COST_GUIDE',
+    source_name: 'Example Fire Ltd', source_url: 'https://example.invalid/fire-alarm-cost', seen_on: '2026-05-20', note: '', found_by: 'Claude (AI)', reason: 'Closest published cost', seq: seqOf(), ch: '10', ...o });
+  const rows = () => made.app.db.all<{ id: string; what: string }>('SELECT id, what FROM survey_pack_web_evidence ORDER BY at, id');
+
+  test('the assigned surveyor records a price from the line editor; it is shown there with its page, and changes no rate', async () => {
+    const before = view().lines.find((l) => l.id === 'LS-SR-002')!.rate_pence.value;
+    const bad = await post('u-pk-sam', `${P()}/evidence`, form({ source_url: 'http://example.invalid/x' }));
+    assert.equal(bad.status, 400);
+    assert.match(bad.body, /web address/);
+    assert.equal(rows().length, 0);
+    const res = await post('u-pk-sam', `${P()}/evidence`, form({ what: '<script>alert(1)</script> alarm' }));
+    assert.equal(res.status, 303);
+    assert.match(res.location ?? '', /edit=LS-SR-002/, 'it returns to the same line’s editor');
+    assert.equal(rows().length, 1);
+    assert.equal(view().lines.find((l) => l.id === 'LS-SR-002')!.rate_pence.value, before, 'recorded, not entered');
+    const page = await req('u-pk-sam', `${P()}?ch=10&edit=LS-SR-002`);
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<h3>Prices found online<\/h3>/);
+    assert.match(page.body, /action="[^"]*\/evidence"/);
+    assert.match(page.body, /href="https:\/\/example\.invalid\/fire-alarm-cost" rel="noopener noreferrer"/);
+    assert.match(page.body, /Found by Claude \(AI\)/);
+    assert.doesNotMatch(page.body, /<script>alert/, 'what the page said is shown as text');
+  });
+
+  test('a price is taken back from the page with a reason; it stays in the record', async () => {
+    const id = rows()[0]!.id;
+    const noReason = await post('u-pk-sam', `${P()}/evidence-withdraw`, { line: 'LS-SR-002', id, reason: '', seq: seqOf(), ch: '10' });
+    assert.equal(noReason.status, 400);
+    const res = await post('u-pk-sam', `${P()}/evidence-withdraw`, { line: 'LS-SR-002', id, reason: 'Different model', seq: seqOf(), ch: '10' });
+    assert.equal(res.status, 303);
+    assert.equal(view().web_evidence.length, 0);
+    assert.equal(rows().length, 1, 'the price is still in the record');
+    assert.doesNotMatch((await req('u-pk-sam', `${P()}?ch=10&edit=LS-SR-002`)).body, /example\.invalid\/fire-alarm-cost/);
+  });
+
+  test('only the assigned surveyor may record or take one back', async () => {
+    for (const who of ['u-pk-ola', 'u-pk-admin', 'u-pk-acc', 'u-pk-ro']) {
+      const r = await post(who, `${P()}/evidence`, form());
+      assert.ok(r.status === 403 || r.status === 404, `${who} recorded a price (${r.status})`);
+    }
+    assert.equal(rows().length, 1);
+  });
+
+  test('random forms to the two routes never break a page', async () => {
+    let r = 11;
+    const rand = () => { r = (Math.imul(r ^ (r >>> 13), 1597334677) + 1) >>> 0; return r / 4294967296; };
+    const junk = ['', ' ', '0', '-1', '1e9', 'NaN', '£', '<script>', '"', 'https://', 'https://x.invalid/a b', 'ITEM', 'EXCL', 'COST_GUIDE', '2099-01-01', '2026-02-30', '9'.repeat(60), 'LS-SR-002', '\u0000', 'é'.repeat(600)];
+    for (let i = 0; i < 300; i++) {
+      const pick = () => junk[Math.floor(rand() * junk.length)] as string;
+      const f: Record<string, string> = {};
+      for (const k of ['line', 'what', 'price', 'per', 'vat', 'kind', 'source_name', 'source_url', 'seen_on', 'note', 'found_by', 'reason', 'seq', 'ch', 'id']) if (rand() < 0.7) f[k] = pick();
+      const res = await post('u-pk-sam', `${P(JOB3)}/${rand() < 0.8 ? 'evidence' : 'evidence-withdraw'}`, f);
+      assert.ok([303, 400].includes(res.status), `status ${res.status} for ${JSON.stringify(f).slice(0, 200)}`);
+    }
+  });
+});
