@@ -28,15 +28,15 @@ describe('157b · the old extra charges, as a test default behind a switch', () 
   test('SHIPPED OFF: the switch is off, the case stamp reads it, and the readings say the question is open', () => {
     assert.equal(FEE_CONTROLS.uplifts?.enabled, false);
     assert.ok(backendSwitchReadings().some((r) => r.switch === 'FEE_CONTROLS.uplifts' && r.on === false));
-    assert.match(controlReadings().uplifts, /^off — no extra charge is added to the 3%/);
+    assert.match(controlReadings().uplifts, /^off — no extra charge is added to the flat fee/);
     assert.ok(controlReadings().uplifts.includes(UPLIFTS_QUESTION));
     assert.equal(UPLIFTS_QUESTION, 'Do the old extra charges stay: the add-on for complicated jobs and the £1,500 manual-handling charge?');
   });
 
-  test('OFF CHANGES NOTHING: every factor and manual handling on the facts, and the fee is still the plain 3%', () => {
+  test('OFF CHANGES NOTHING: every factor and manual handling on the facts, and the fee is still the plain 5%', () => {
     const r = computeFee({ ...FACTS, uplift_factors: ['ENTITLEMENT_CHAIN', 'PRIOR_ELECTION', 'GRANT_FUNDING'], manual_handling: true });
     assert.ok(r.ok);
-    assert.equal(r.fee_pence, 300_000);
+    assert.equal(r.fee_pence, 500_000);
     assert.equal(r.fee_pence, r.plain_fee_pence);
     assert.doesNotMatch(r.basis, /extra charge/);
   });
@@ -63,19 +63,19 @@ describe('157b · the old extra charges, as a test default behind a switch', () 
     assert.match(upliftReading({ ...FACTS, manual_handling: true }).words, /£1,500.*test default, not agreed$/);
   });
 
-  test('ON: Word question 235’s own example — £100,000 at 3% is £3,000, with the £1,500 charge £4,500; two complications £4,000', () => {
+  test('ON: Word question 235’s example at today’s 5% (it was put at 3%) — £100,000 is £5,000, with the £1,500 charge £6,500; two complications £6,000', () => {
     const manual = computeFee({ ...FACTS, manual_handling: true }, ON);
     assert.ok(manual.ok);
-    assert.equal(manual.plain_fee_pence, 300_000);
-    assert.equal(manual.fee_pence, 450_000);
+    assert.equal(manual.plain_fee_pence, 500_000);
+    assert.equal(manual.fee_pence, 650_000);
     assert.match(manual.basis, /with the old extra charges: £1,500 for manual handling/);
-    assert.equal(manual.fee_rate, 0.045);
+    assert.equal(manual.fee_rate, 0.065);
     const two = computeFee({ ...FACTS, uplift_factors: ['GRANT_FUNDING', 'DWELLING_ELEMENT'] }, ON);
     assert.ok(two.ok);
-    assert.equal(two.fee_pence, 400_000);
+    assert.equal(two.fee_pence, 600_000);
     const none = computeFee(FACTS, ON);
     assert.ok(none.ok);
-    assert.equal(none.fee_pence, 300_000);
+    assert.equal(none.fee_pence, 500_000);
     assert.match(none.basis, /the extra charges are on, and none applies on these facts/);
     assert.match(controlReadings(ON).uplifts, /^on, at test defaults not agreed/);
   });
@@ -92,9 +92,9 @@ describe('157b · the old extra charges, as a test default behind a switch', () 
   test('THE VIABILITY PREVIEW works whatever the switch says, and never changes a fee', () => {
     const p = upliftPreview({ ...FACTS, uplift_factors: ['ENTITLEMENT_CHAIN'], manual_handling: true });
     assert.ok(p !== null);
-    assert.deepEqual([p.plain_fee_pence, p.with_uplifts_pence], [300_000, 300_000 + 50_000 + 150_000]);
+    assert.deepEqual([p.plain_fee_pence, p.with_uplifts_pence], [500_000, 500_000 + 50_000 + 150_000]);
     const r = computeFee({ ...FACTS, uplift_factors: ['ENTITLEMENT_CHAIN'], manual_handling: true });
     assert.ok(r.ok);
-    assert.equal(r.fee_pence, 300_000);
+    assert.equal(r.fee_pence, 500_000);
   });
 });

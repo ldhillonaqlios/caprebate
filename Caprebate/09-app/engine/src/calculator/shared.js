@@ -5499,10 +5499,10 @@ var CB_FRONTDOOR = (function(){
    NOT done here) modelling of that gap. */
 var CB_FEE = (function(){
 
-  /* 3% of allowances identified. The basis is Q55 (3 Sep 2026); the rate is
-     Lakhbir's answer read 15 Sep 2026, built 16 Sep 2026 (Phase 132e). Flat:
+  /* 5% of allowances identified. The basis is Q55 (3 Sep 2026); the rate is
+     Lakhbir's decision of 14 Dec 2026 (it was 3% from Phase 132e). Flat:
      no bands, no minimum fee, the same rate for one property or many. */
-  var RATE = 0.03;
+  var RATE = 0.05;
 
   /* THE MULTI-SITE DISCOUNT — DISCRETIONARY, AND NOT A NUMBER.
      Decided: "A further multi-site discount can be applied depending on
@@ -5513,7 +5513,7 @@ var CB_FEE = (function(){
      null until Lakhbir answers. Nothing in this module reads them, and the
      quoted fee is NEVER reduced by this object automatically — a discount is
      something a person agrees with a client in writing, case by case, after
-     the 3% fee has been quoted. */
+     the 5% fee has been quoted. */
   var MULTI_SITE_DISCOUNT = {
     discretionary: true,
     fixed_tiers: null,
@@ -5534,7 +5534,7 @@ var CB_FEE = (function(){
     };
   }
 
-  var DISCLOSURE = "Our fee is 3% of the capital allowances identified, not 3% "+
+  var DISCLOSURE = "Our fee is 5% of the capital allowances identified, not 5% "+
     "of the tax you save. Allowances are usually claimed gradually — as writing-down "+
     "allowances on a reducing balance, at the rate in force for each period — over as long as a decade, "+
     "while our fee falls due at once. That means the tax you actually save in "+
@@ -5554,8 +5554,8 @@ var CB_FEE = (function(){
 
      WHAT DID NOT CHANGE, AND IS ASSERTED NOT TO HAVE:
        - the rate. 5% when this was written (Q55, Phase 74); 3% from Phase
-         132e, which was Lakhbir's decision and not a change made by this
-         argument.
+         132e and 5% again from 14 Dec 2026, each Lakhbir's decision and not
+         a change made by this argument.
        - the basis. Still on allowances identified, and not reopened here.
        - DISCLOSURE. Not reworded, not softened, not conditioned on the
          comparison. It is a legal-facing sentence and it applies to every

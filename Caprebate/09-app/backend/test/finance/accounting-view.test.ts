@@ -45,7 +45,7 @@ const T = '2026-09-09T00:00:00.000Z';
 
 /** £300,000 of allowances, £9,000 of fee. Exactly 3% (Phase 132e; it was 5% and £15,000), and it is checked. */
 const CLAIM_PENCE = 30_000_000;
-const FEE_PENCE = 900_000;
+const FEE_PENCE = 1_500_000;
 
 type Client = {
   cookie: string;
@@ -152,18 +152,18 @@ describe('the accounting view shows Caprebate’s own finance and nothing else',
     assert.equal(list.status, 200);
     assert.match(list.body, /Elverton Private Hospital Limited/);   // the client's name
     assert.match(list.body, /£300,000/);                             // the claim value
-    assert.match(list.body, /£9,000/);                               // our fee
+    assert.match(list.body, /£15,000/);                               // our fee
     assert.match(list.body, /raised, not sent/);                     // invoice state
     assert.match(list.body, /nothing received/);                     // payment state
     assert.match(list.body, /not VAT registered/);                   // the VAT position
   });
 
-  test('the fee IS three per cent of the allowances identified, checked as arithmetic', () => {
-    assert.equal(feeRate(), 0.03);
+  test('the fee IS five per cent of the allowances identified, checked as arithmetic', () => {
+    assert.equal(feeRate(), 0.05);
     assert.equal(FEE_PENCE, Math.round(CLAIM_PENCE * feeRate()));
     const d = feeDisplay(CLAIM_PENCE / 100, 0.25, {});
     assert.equal(d.render, true);
-    assert.equal(d.amount, 9_000, 'the engine and the seeded fee disagree');
+    assert.equal(d.amount, 15_000, 'the engine and the seeded fee disagree');
   });
 });
 
@@ -266,14 +266,16 @@ describe('the fee-versus-benefit comparison is shown, and it changes no figure',
     assert.equal(d.capped, false);
     assert.equal(d.uncapped_amount, null);
     assert.equal(d.warning, null);
-    assert.equal(d.amount, 9_000);
+    assert.equal(d.amount, 15_000);
   });
 
   /* PHASE 132e, 16 SEPTEMBER 2026 — THE FEE IS 3%, AND THE TWO TESTS BELOW WERE RE-DERIVED FROM THE ENGINE, NOT EDITED
      TO PASS. At 5% a company's year-one relief fell short of the fee at every rate and split, and an unincorporated
      client's did at 20%. At 3% neither holds: the answer depends on the pool split at every end of both bands, and the
-     engine returns null — not true, not false — which is what these now assert. */
-  test('FOR A COMPANY, AT 3%, WHETHER THE FEE EXCEEDS THE FIRST-YEAR BENEFIT DEPENDS ON THE SPLIT, AT BOTH ENDS OF THE BAND', () => {
+     engine returns null — not true, not false. 14 DECEMBER 2026, THE FEE IS 5% AGAIN: a company's fee exceeds the
+     first-year writing-down relief on either pool; an unincorporated client's does at 20% and depends on the split at
+     45%. Re-derived below. */
+  test('FOR A COMPANY, AT 5%, THE FEE EXCEEDS THE FIRST-YEAR BENEFIT ON EITHER POOL, AT BOTH ENDS OF THE BAND', () => {
     const [lo, hi] = marginalRateRange('company');
     assert.deepEqual([lo, hi], [0.19, 0.265], 'the engine’s marginal band has moved — re-derive this');
 
@@ -281,28 +283,28 @@ describe('the fee-versus-benefit comparison is shown, and it changes no figure',
       const c = feeDisplay(300_000, rate, { is_company: true }).comparison;
       assert.equal(c.computed, true);
       assert.equal(c.determined, false, 'with no split and no period start the answer must be a range');
-      assert.equal(c.fee_exceeds_year_one_benefit, null,
-        `at ${rate} the engine said the fee always or never exceeds the first-year benefit — at 3% it depends on the split`);
+      assert.equal(c.fee_exceeds_year_one_benefit, true,
+        `at ${rate} the engine did not say the fee exceeds the first-year benefit — at 5% it does on either pool`);
     }
 
     // WHY, AS ARITHMETIC. The special-rate pool relieves 6% × rate and the main pool 18% × rate:
-    // 6% × 26.5% = 1.59% is below 3%, and 18% × 19% = 3.42% is above it.
+    // 6% × 26.5% = 1.59% and 18% × 26.5% = 4.77% are both below 5%.
     assert.equal(0.06 * hi < feeRate(), true);
-    assert.equal(0.18 * lo > feeRate(), true);
+    assert.equal(0.18 * hi < feeRate(), true);
   });
 
-  test('AN UNINCORPORATED CLIENT, AT 3%, STRADDLES TOO — and that is why both ends are shown', () => {
+  test('AN UNINCORPORATED CLIENT, AT 5%, STRADDLES AT THE TOP RATE ONLY — and that is why both ends are shown', () => {
     const [lo, hi] = marginalRateRange('uninc_ruk');
     assert.deepEqual([lo, hi], [0.20, 0.45], 'the engine’s marginal band has moved — re-derive this');
 
     const atLo = feeDisplay(300_000, lo, {}).comparison.fee_exceeds_year_one_benefit;
     const atHi = feeDisplay(300_000, hi, {}).comparison.fee_exceeds_year_one_benefit;
 
-    // At 20%: 6% × 20% = 1.2% and 18% × 20% = 3.6% sit either side of 3%. At 45%: 2.7% and 8.1% do too. The engine
-    // returns NULL at both, and that is the whole reason the boolean is three-valued.
-    assert.equal(atLo, null, 'at 20% the range no longer straddles 3% — re-derive');
-    assert.equal(atHi, null, 'at 45% the range no longer straddles 3% — re-derive');
-    assert.equal(0.06 * hi < feeRate() && 0.18 * lo > feeRate(), true);
+    // At 20%: 6% × 20% = 1.2% and 18% × 20% = 3.6% are both below 5%. At 45%: 2.7% and 8.1% sit either side, and
+    // the engine returns NULL, which is the whole reason the boolean is three-valued.
+    assert.equal(atLo, true, 'at 20% the fee no longer exceeds the first-year benefit — re-derive');
+    assert.equal(atHi, null, 'at 45% the range no longer straddles 5% — re-derive');
+    assert.equal(0.18 * lo < feeRate() && 0.06 * hi < feeRate() && 0.18 * hi > feeRate(), true);
   });
 
   test('the page shows the comparison, both readings, and says the amount is untouched', async (t) => {
@@ -312,8 +314,8 @@ describe('the fee-versus-benefit comparison is shown, and it changes no figure',
     const r = await accounting.req(`/staff/finance/${it.invoice}`);
     assert.match(r.body, /lowest marginal rate for a company/);
     assert.match(r.body, /highest marginal rate for a company/);
-    // Phase 132e: at 3% the two readings straddle the fee, so the page says they do not agree — the finding, not an answer.
-    assert.match(r.body, /the readings do not agree, so there is no answer to give/);
+    // At 5% every reading puts the fee above the first-year saving, and the page says so.
+    assert.match(r.body, /our fee is more than their first-year saving on all of them/);
     assert.match(r.body, /The fee above is not changed by any of this/);
     assert.match(r.body, /cap: off; warning: off/);
     // The standing disclosure, verbatim and not softened.

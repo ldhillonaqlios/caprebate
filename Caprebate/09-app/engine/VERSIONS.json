@@ -5,6 +5,11 @@
    "version": "0.1.0",
    "calculator_sha256": "162c5ca04cbb9a300f6af40055bc2d786285325b0296ec4c85f48be99d8292e1",
    "recorded": "2026-11-10"
+  },
+  {
+   "version": "0.2.0",
+   "calculator_sha256": "03b4bcf93e1c7389ca8035ab6379c83177c9d0ff2b8b944d87eef55c7b90bfca",
+   "recorded": "2026-12-14"
   }
  ]
 }

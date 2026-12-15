@@ -97,7 +97,7 @@ describe('161m2 B · 1 · letter-ready: the approved words, on the branded layou
       assert.deepEqual(button(e.html_body), { href: `${ORIGIN}/portal/letter`, label: 'Read and sign the letter' });
       assert.match(e.body, /^Your engagement letter is ready\n/);
       assert.match(e.body, /Only a director, partner, member or owner of Invented Surgery Partnership should sign it\./);
-      assert.match(e.body, /our fee is 3% of the capital allowances identified;/);
+      assert.match(e.body, /our fee is 5% of the capital allowances identified;/);
       assert.match(e.body, /Read and sign the letter: https:\/\/caprebate\.example\.invalid\/portal\/letter/);
       assert.doesNotMatch(e.body, /—/, 'a long dash');
     } finally { a.close(); }

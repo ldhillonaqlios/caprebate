@@ -983,6 +983,7 @@ export function invoiceEmail(f: {
 export function creditNoteEmail(f: {
   readonly credit_number: string; readonly old_allowances_pence: number; readonly new_allowances_pence: number;
   readonly old_fee_pence: number; readonly new_fee_pence: number; readonly credit_pence: number; readonly credit_vat_pence: number;
+  readonly rate: number | null;
   readonly origin: string | null;
 }): BrandedEmail {
   const credit = f.credit_vat_pence > 0 ? `${poundsExact(f.credit_pence)} plus ${poundsExact(f.credit_vat_pence)} VAT` : poundsExact(f.credit_pence);
@@ -993,7 +994,7 @@ export function creditNoteEmail(f: {
     preheader: 'Your claim was reduced, so our fee has been recalculated.',
     heading: 'A credit to your account',
     blocks: [
-      `The capital allowances on your claim have been reduced from ${poundsExact(f.old_allowances_pence)} to ${poundsExact(f.new_allowances_pence)}. As our engagement letter says, our 3% fee is recalculated on the new figure.`,
+      `The capital allowances on your claim have been reduced from ${poundsExact(f.old_allowances_pence)} to ${poundsExact(f.new_allowances_pence)}. As our engagement letter says, our ${f.rate === null ? '' : `${rateWords(f.rate)} `}fee is recalculated on the new figure.`,
       { kind: 'facts', rows: [['Fee before', poundsExact(f.old_fee_pence)], ['Fee now', poundsExact(f.new_fee_pence)], ['Credit to you', credit]] },
       `If you have already paid, we will refund ${back} to the account you paid from. If not, the credit is taken off what you owe. The credit note is attached.`,
     ],
@@ -1074,7 +1075,7 @@ export function emailCreditNote(d: MoneyEmailDeps, actor: Actor, credit_note_id:
   }
   const e = creditNoteEmail({
     credit_number: number, old_allowances_pence: r.claim_value_pence, new_allowances_pence: c.corrected_claim_value_pence,
-    old_fee_pence: r.fee_pence, new_fee_pence: r.fee_pence - creditedSoFar(d.db, r.id).amount, credit_pence: c.amount_pence,
+    rate: r.fee_rate, old_fee_pence: r.fee_pence, new_fee_pence: r.fee_pence - creditedSoFar(d.db, r.id).amount, credit_pence: c.amount_pence,
     credit_vat_pence: c.vat_pence, origin: f.origin,
   });
   return queueMoneyEmail(d, actor, r, f, e, `credit-note-${number}.pdf`);

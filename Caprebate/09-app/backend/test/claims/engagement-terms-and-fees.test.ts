@@ -545,18 +545,18 @@ describe('line 10 — model C: 10% of our fee as invoiced, off, refused while cl
  * ================================================================== */
 
 describe('line 1 — a multi-site discount entered on a claim is recorded, audited, shown as awaiting, and never applied', () => {
-  test('THE FEE IS 3% AND A RECORDED 50% DISCOUNT DOES NOT MOVE IT', async () => {
+  test('THE FEE IS 5% AND A RECORDED 50% DISCOUNT DOES NOT MOVE IT', async () => {
     const { app, claim } = await referredAtInvoice();
     try {
-      assert.equal(feeRate(), 0.03);
+      assert.equal(feeRate(), 0.05);
       const d = FD.recordFeeDiscount(CF.recordDeps(app) as never, actor('SALES'), claim, { discount_percent: '50', reason: 'three further sites for the same group' });
       assert.equal(d.ok, true, d.ok ? '' : d.why);
       const r = INV.raiseInvoice(invoiceDeps(app), actor('ACCOUNTING'), claim, { kind: 'FEE' });
       assert.equal(r.ok, true, r.ok ? '' : r.why);
       const inv = app.db.get<{ fee_pence: number; claim_value_pence: number; fee_rate: number; fee_basis: string }>('SELECT fee_pence, claim_value_pence, fee_rate, fee_basis FROM invoices WHERE id = ?', [r.ok ? r.id : '']);
       assert.ok(inv);
-      assert.equal(inv.fee_pence, Math.round(inv.claim_value_pence * 0.03), 'a recorded discount was applied to the fee');
-      assert.equal(inv.fee_rate, 0.03);
+      assert.equal(inv.fee_pence, Math.round(inv.claim_value_pence * 0.05), 'a recorded discount was applied to the fee');
+      assert.equal(inv.fee_rate, 0.05);
       assert.match(inv.fee_basis, /none — decided: there is no minimum fee/);
       assert.match(inv.fee_basis, /never taken off a fee by the system/);
       const views = FD.discountsFor(app.db, actor('ACCOUNTING'), claim);
@@ -602,15 +602,15 @@ function letterWith(replace: (t: string) => string): { paragraphs: { text: strin
 const ENQUIRY_SUPPORT = 'If HMRC opens an enquiry into the claim, we will support you on our valuation and apportionment free of charge, with no time limit and no limit on hours. This support does not extend to representation at a tax tribunal.';
 
 describe('line 2 — the engagement letter’s commercial terms, as the back end reads them', () => {
-  test('(i) CLAUSE 4’S FEE BASIS IS 3% OF THE ALLOWANCES IDENTIFIED — no longer an open term, and the same rate the engine charges; the old bracket reads as open', () => {
+  test('(i) CLAUSE 4’S FEE BASIS IS 5% OF THE ALLOWANCES IDENTIFIED — no longer an open term, and the same rate the engine charges; the old bracket reads as open', () => {
     const real = loadLetter();
     const clause4 = real.paragraphs.map((p) => p.text).join('\n');
-    assert.match(clause4, /Our fee for the Services is 3% of the capital allowances identified/);
-    assert.equal(/5% of the capital allowances/.test(clause4), false, 'a 5% survives in the letter');
+    assert.match(clause4, /Our fee for the Services is 5% of the capital allowances identified/);
+    assert.equal(/(?<![\d.])3% of the capital allowances/.test(clause4), false, 'a 3% survives in the letter');
     assert.equal(real.openTerms.some((t) => /fee basis/.test(t.text)), false);
     const stated = Number(/Our fee for the Services is (\d+(?:\.\d+)?)% of the capital allowances identified/.exec(clause4)?.[1]) / 100;
     assert.equal(stated, feeRate(), 'the letter and the engine state different rates');
-    const old = letterWith((t) => t.replace('Our fee for the Services is 3% of the capital allowances identified,', 'Our fee for the Services is [fee basis e.g. 5% of the capital allowances identified, or a fixed fee of £[amount]],'));
+    const old = letterWith((t) => t.replace('Our fee for the Services is 5% of the capital allowances identified,', 'Our fee for the Services is [fee basis e.g. 5% of the capital allowances identified, or a fixed fee of £[amount]],'));
     assert.equal(old.openTerms.some((t) => /fee basis/.test(t.text)), true, 'the other way: a bracketed basis is not read as open');
   });
 
@@ -713,7 +713,7 @@ describe('line 2 — the engagement letter’s commercial terms, as the back end
  * ================================================================== */
 
 describe('line 3 (back end) — the engagement gate is on in the engine and withholds no earned fee here', () => {
-  test('the engine’s gate is on, undetermined with no costing injected, and computeFee raises the plain 3% on every sector and size', async () => {
+  test('the engine’s gate is on, undetermined with no costing injected, and computeFee raises the plain 5% on every sector and size', async () => {
     const { feeDisplay } = await import('../../src/shared/engine.ts');
     const d = feeDisplay(10_000, null, {}) as unknown as { render: boolean; gate: { enabled: boolean; outcome: string; withholds_quote: boolean; missing: string[] } };
     assert.equal(d.gate.enabled, true, 'the engine’s engagement gate is not on — the engine workstream’s premise moved');
@@ -724,7 +724,7 @@ describe('line 3 (back end) — the engagement gate is on in the engine and with
       for (const pence of [5_000_00, 50_000_00, 240_000_00]) {
         const f = FC.computeFee({ claim_value_pence: pence, sector, entity_type: null, tax_rate: null, pool_split_main_pence: null, pool_split_special_pence: null, period_start: null });
         assert.ok(f.ok, `an earned fee on a ${String(sector)} claim of ${pence} was withheld`);
-        if (f.ok) assert.equal(f.fee_pence, Math.round(pence * 0.03));
+        if (f.ok) assert.equal(f.fee_pence, Math.round(pence * 0.05));
       }
     }
   });

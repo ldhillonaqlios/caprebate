@@ -306,7 +306,7 @@ export function assessmentCompleteEmail(a: { property: string; high_pence: numbe
       { kind: 'heading', text: 'What happens next' },
       { kind: 'bullets', items: ['We review your answers.', 'If you booked a call, you will get a separate email with the time.', 'If not, we will email you to arrange one.'] },
       // emails.py's first sentence, in two: it read above the plain-words grade (03-app/caprebate-plain-words-check.cjs).
-      'Our fee is 3% of the capital allowances identified. We charge it only once we deliver our report. There is nothing to pay before then.',
+      'Our fee is 5% of the capital allowances identified. We charge it only once we deliver our report. There is nothing to pay before then.',
     ],
     button: a.booked ? null : { label: 'Book a call', href: a.bookingLink },
     sign: 'The Cap Rebate team',

@@ -40,7 +40,7 @@ const ASSESSMENT: EmailContent = {
     'This range is an estimate from your answers only. The figure you can claim is set by a chartered surveyor\'s survey of the building.',
     { kind: 'heading', text: 'What happens next' },
     { kind: 'bullets', items: ['We review your answers.', 'If you booked a call, you will get a separate email with the time.', 'If not, we will email you to arrange one.'] },
-    'Our fee is 3% of the capital allowances identified, and only once we deliver our report. There is nothing to pay before then.',
+    'Our fee is 5% of the capital allowances identified, and only once we deliver our report. There is nothing to pay before then.',
   ],
   button: { label: 'Book a call', href: '{booking_link}' },
   sign: 'The Cap Rebate team',

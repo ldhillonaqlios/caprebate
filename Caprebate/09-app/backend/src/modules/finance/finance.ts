@@ -39,17 +39,15 @@
  * sees the fee at all.
  *
  * BOTH CB_FEEGUARD SWITCHES ARE OFF AND THIS FILE DOES NOT TOUCH THEM. The
- * rendered amount is 3% of the allowances identified, as it ships. Displaying
+ * rendered amount is 5% of the allowances identified, as it ships. Displaying
  * the comparison changes no figure — capping the fee at the year-one benefit
  * is Q90(a) and attaching a case-specific warning is Q90(b), and both are
  * decisions for the owner rather than for a screen.
  *
- * AND THE ARITHMETIC IS STILL UNCOMFORTABLE, ON PURPOSE — BUT IT MOVED WITH THE FEE.
- * At 5% a company's year-one relief fell short of the fee at any rate and any
- * pool split (18% × 26.5% is 4.77%). At 3% it
- * depends on the split: on the main pool, 18% × 26.5% = 4.77% and 14% × 26.5% =
- * 3.71% both exceed 3%, and on the special-rate pool 6% × 26.5% = 1.59% does
- * not. So this view shows the comparison the engine returns, and says nothing of
+ * AND THE ARITHMETIC IS UNCOMFORTABLE, ON PURPOSE — IT MOVES WITH THE FEE.
+ * At 5% (since 14 December 2026) a company's year-one relief from writing-down
+ * allowances alone falls short of the fee on either pool (18% × 26.5% is 4.77%;
+ * 6% × 26.5% is 1.59%). A first-year allowance changes that. So this view shows the comparison the engine returns, and says nothing of
  * its own about which way it falls.
  */
 
@@ -152,7 +150,7 @@ export type FeeVersusBenefit = {
   readonly disclosure: string;
   /** Both CB_FEEGUARD switches, read rather than assumed. */
   readonly switches: { readonly cap: boolean; readonly warn: boolean };
-  /** True where the rendered fee is the plain 3% — which is how both switches ship. */
+  /** True where the rendered fee is the plain rate — which is how both switches ship. */
   readonly amount_untouched: boolean;
   /** The engine's £1,000 no-claim threshold (CB_FEE.recommendationThreshold), for the tax adviser. */
   readonly recommendation_threshold: NoClaimReading;
@@ -261,7 +259,7 @@ type InvoiceDbRow = {
  * Pounds from pence, for the engine.
  *
  * THE ENGINE WORKS IN POUNDS AND THIS APPLICATION STORES PENCE, and that is
- * the one conversion in this file. CB_FEE's 3% and CB_BENEFIT's schedules are
+ * the one conversion in this file. CB_FEE's rate and CB_BENEFIT's schedules are
  * written against the figures a person would type; the database keeps integer
  * pence because a currency held as a float eventually loses a penny. Both are
  * right and the boundary between them is here rather than at four call sites.
@@ -459,7 +457,7 @@ export type UpdateResult = { ok: true } | { ok: false; why: string; field?: stri
  * could.
  *
  * THE AMOUNTS ARE NOT WRITABLE HERE. The claim value is the engine's and the
- * fee is CB_FEE's 3% of it; a finance screen that could type over either would
+ * fee is CB_FEE's share of it; a finance screen that could type over either would
  * be a second place the fee is decided. Changing them is a different action
  * with a different owner and it is not built.
  */

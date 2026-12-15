@@ -33,6 +33,7 @@ import * as INV from '../../src/modules/finance/invoices.ts';
 import * as RIGHTS from '../../src/modules/compliance/compliance-rights.ts';
 import * as PC from '../../src/integrations/postcodes/postcode.ts';
 import * as PORT from '../../src/integrations/postcodes/postcode-port.ts';
+import { insertTaxAdviserSignoffs2 } from '../../src/modules/claims/data.ts';
 
 const NOW = '2026-09-16T12:00:00.000Z';
 const BACKEND = join(import.meta.dirname, '..', '..');
@@ -59,6 +60,14 @@ function dunmarrowAtInvoice(m: Made): { id: string; claim_ref: string; business_
   );
   assert.ok(c, 'the seeded Dunmarrow claim at INVOICE is missing');
   return c;
+}
+
+/** A later sign-off of £100,000 on the claim: at 5% its £5,000 fee is under the GP line. */
+function signOffLower(m: Made, claimId: string): void {
+  const row = m.app.db.get<{ commitment_id: string; recorded_by: string }>(
+    'SELECT commitment_id, recorded_by FROM tax_adviser_signoffs WHERE claim_id = ?', [claimId]);
+  assert.ok(row, 'no seeded sign-off to copy');
+  insertTaxAdviserSignoffs2(m.app.db, ['lower-signoff', claimId, 10_000_000, row.commitment_id, 'd'.repeat(64), row.recorded_by, '2030-01-01T00:00:00.000Z']);
 }
 
 /* ================================================================== *
@@ -196,7 +205,7 @@ describe('line 12 — the engagement gate is handed phase9’s costing, and stop
     assert.equal(g.cost_basis_is_a_placeholder, true);
     assert.match(g.placeholder_caveat, /a guess for now/);
     /* The engine's whole quote agrees: no figure rendered, the reason is the routing sentence. */
-    const q = G.feeQuote(164_500, null, { sector: 'gp' });
+    const q = G.feeQuote(100_000, null, { sector: 'gp' });
     assert.equal(q.render, false);
     assert.equal(q.amount, null);
     assert.equal(q.reason, E.GATE.COME_BACK);
@@ -213,7 +222,7 @@ describe('line 12 — the engagement gate is handed phase9’s costing, and stop
     }
     const q = G.feeQuote(500_000, null, { sector: 'gp' });
     assert.equal(q.render, true);
-    assert.equal(q.amount, 15_000);
+    assert.equal(q.amount, 25_000);
   });
 
   test('CARE HOMES ARE COSTED — the engine’s care_homes is phase9’s care_home', () => {
@@ -259,10 +268,15 @@ describe('line 12 — the engagement gate is handed phase9’s costing, and stop
       const c = dunmarrowAtInvoice(m);
       assert.equal(c.sector, 'gp');
       const e = V.expectedFeeFor(m.app.db, c);
-      assert.equal(e.expected_pence, 493_500, 'the gate moved an earned fee');
-      assert.equal(e.gate.outcome, 'FIRE');
-      assert.equal(e.gate.routes_to, 'we will come back to you with a price');
-      assert.match(e.gate.placeholder_caveat, /a guess for now/);
+      assert.equal(e.expected_pence, 822_500, 'the gate moved an earned fee');
+      /* At 5% the seeded £164,500 claim clears the GP line (£5,913), so it passes; a £100,000 sign-off below is stopped. */
+      assert.equal(e.gate.outcome, 'PASS');
+      signOffLower(m, c.id);
+      const low = V.expectedFeeFor(m.app.db, c);
+      assert.equal(low.expected_pence, 500_000, 'the gate moved an earned fee');
+      assert.equal(low.gate.outcome, 'FIRE');
+      assert.equal(low.gate.routes_to, 'we will come back to you with a price');
+      assert.match(low.gate.placeholder_caveat, /a guess for now/);
       assert.equal(V.expectedFees(m.app.db).find((x) => x.claim_id === c.id)?.gate.outcome, 'FIRE', 'the finance view’s list does not carry it');
       assert.equal(V.expectedFeeFor(m.app.db, { ...c, sector: 'dental' }).gate.outcome, 'PASS');
       assert.equal(V.expectedFeeFor(m.app.db, { ...c, sector: 'supported_living' }).gate.outcome, 'UNDETERMINED');
@@ -281,10 +295,11 @@ describe('line 12 — the engagement gate is handed phase9’s costing, and stop
     const m = await made();
     try {
       const c = dunmarrowAtInvoice(m);
+      signOffLower(m, c.id);
       const v = C.claimView(m.app.db, adminOf(m), c.id, { now: NOW, store: null });
       const f = v.estimated_fee;
       assert.ok(f, 'ADMIN was not given the estimated fee');
-      assert.equal(f.amount, '£4,935', 'the earned fee was withheld from the reader holding invoice.read');
+      assert.equal(f.amount, '£5,000', 'the earned fee was withheld from the reader holding invoice.read');
       assert.equal(f.gate.outcome, 'FIRE');
       assert.equal(f.gate.quote_withheld, true);
       assert.match(f.gate.reading, /^WE WILL COME BACK TO YOU WITH A PRICE — /);
@@ -303,7 +318,7 @@ describe('line 13 (a) — the no-claim threshold where the fee is shown against 
     pool_split_main_pence: 0, pool_split_special_pence: 2_000_000, period_start: '2025-04-01',
   };
 
-  test('FIRES: £20,000 special rate at 25% — five-year relief less our £600 is under £1,000; the figures are printed and nothing is refused', () => {
+  test('FIRES: £20,000 special rate at 25% — five-year relief less our £1,000 is under £1,000; the figures are printed and nothing is refused', () => {
     const r = FIN.feeVersusBenefit(base).recommendation_threshold;
     assert.equal(r.outcome, 'BELOW_THRESHOLD');
     assert.equal(r.fires, true);
@@ -311,7 +326,7 @@ describe('line 13 (a) — the no-claim threshold where the fee is shown against 
     assert.equal(r.refuses_work, false);
     assert.match(r.for_the_tax_adviser, /FOR THE TAX ADVISER — AWAITING REVIEW/);
     const one = r.readings[0]?.threshold;
-    assert.ok(one && one.fee === 600 && one.relief !== null && one.relief_after_fee !== null && one.relief_after_fee < 1000);
+    assert.ok(one && one.fee === 1000 && one.relief !== null && one.relief_after_fee !== null && one.relief_after_fee < 1000);
     assert.equal(one.refuses_work, false);
     assert.equal(one.withholds_quote, false);
     assert.equal(one.moves_figure, false);

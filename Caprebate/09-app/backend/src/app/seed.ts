@@ -377,10 +377,9 @@ function seedPipeline(
    *
    * Caprebate's own finance. Not VAT registered — confirmed, not assumed.
    *
-   * THE FEE IS 3% OF THE CLAIM VALUE AND IS WRITTEN OUT RATHER THAN INHERITED.
-   * £300,000 of allowances identified, £9,000 of fee. 16 September
-   * 2026: a flat 3%, no bands and no minimum (it was 5% and £15,000 from Q55,
-   *). The rate is on the ALLOWANCES, not on the tax saved — a fourfold difference
+   * THE FEE IS 5% OF THE CLAIM VALUE AND IS WRITTEN OUT RATHER THAN INHERITED.
+   * £300,000 of allowances identified, £15,000 of fee. 14 December
+   * 2026: a flat 5%, no bands and no minimum (it was 3% and £9,000 from 16 September). The rate is on the ALLOWANCES, not on the tax saved — a fourfold difference
    * for the same job, and a seed that got it wrong would teach the wrong basis
    * to the first developer who read it.
    *
@@ -523,8 +522,8 @@ function seedCrm(
    * THREE INVOICES, ONE PER STATE THE MONEY CAN BE IN, each on the organisation's
    * assessed claim: raised and unsent with nothing received; sent with part
    * received, and the bank-details confirmation NEVER ASKED; sent and received in
-   * full, confirmed on another channel. £300,000 of allowances, £9,000 of fee —
-   * 3% on the allowances, as the reasoning above says. No VAT: the recorded
+   * full, confirmed on another channel. £300,000 of allowances, £15,000 of fee —
+   * 5% on the allowances, as the reasoning above says. No VAT: the recorded
    * position is not registered. DUE 14 DAYS AFTER THE INVOICE DATE: clause 4's payment terms, completed.
    *
    * WRITTEN AS ROWS, as every seeded row is — the claims are not at the invoice
@@ -541,17 +540,17 @@ function seedCrm(
   }[] = [
     { key: 'b4', sent_on: null, split: null, received: [] },
     { key: 'b5', sent_on: '2026-09-03', split: [18_000_000, 12_000_000], received: [{ on: '2026-09-05', pence: 500_000, confirmed: null }] },
-    { key: 'b6', sent_on: '2026-09-03', split: [18_000_000, 12_000_000], received: [{ on: '2026-09-04', pence: 900_000, confirmed: 'OTHER_CHANNEL' }] },
+    { key: 'b6', sent_on: '2026-09-03', split: [18_000_000, 12_000_000], received: [{ on: '2026-09-04', pence: 1_500_000, confirmed: 'OTHER_CHANNEL' }] },
   ];
   for (const inv of seededInvoices) {
     const claim = getClaimsIdByBusinessIdAssessmentId<{ id: string }>(db, [get(inv.key)]);
     if (claim === undefined) throw new Error(`seed: no assessed claim for ${inv.key} to invoice`);
     const invoiceId = newId();
-    insertInvoices2(db, [invoiceId, get(inv.key), claim.id, 'FEE', 30_000_000, 900_000, 0.03, inv.sent_on === null ? 'RAISED' : 'SENT', 'UNPAID',
+    insertInvoices2(db, [invoiceId, get(inv.key), claim.id, 'FEE', 30_000_000, 1_500_000, 0.05, inv.sent_on === null ? 'RAISED' : 'SENT', 'UNPAID',
         'Cap Rebate is not VAT registered; no VAT is charged on this fee', 'finance-setting-vat-position-2026-08-28', 0,
         // Clause 4 now states the payment terms — within 14 days of the date of the invoice.
         '2026-09-02', '2026-09-16', 'due within 14 days of the invoice, as clause 4 states',
-        inv.sent_on, '3% of the allowances identified, £300,000.00 — £9,000.00 (the seed); every fee control off', null, raisedBy, t,
+        inv.sent_on, '5% of the allowances identified, £300,000.00 — £15,000.00 (the seed); every fee control off', null, raisedBy, t,
         'company', null, inv.split === null ? null : inv.split[0], inv.split === null ? null : inv.split[1], null,
         JSON.stringify(resultVersions(rulesThroughCompliance()))]);
     allocateNumber(db, 'INVOICE', invoiceId, null, raisedBy, t);

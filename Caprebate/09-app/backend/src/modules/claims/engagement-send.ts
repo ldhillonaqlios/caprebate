@@ -120,7 +120,7 @@ export function letterReadyEmail(organisation: string, letterLink: string, signL
       `Our engagement letter for ${organisation} is ready for you to read and sign.`,
       'It sets out what we will do, our fee and what we need from you. In short:',
       { kind: 'bullets', items: [
-        'our fee is 3% of the capital allowances identified;',
+        'our fee is 5% of the capital allowances identified;',
         'it is invoiced only when we deliver our report, and nothing is charged up front;',
         // Split in two from emails.py's one sentence, for the plain-words check (grade 9)
         'the letter lets us request the documents we need on your behalf, such as purchase and lease papers. We can ask your advisers and others for them.',

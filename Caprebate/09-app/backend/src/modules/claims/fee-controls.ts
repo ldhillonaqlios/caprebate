@@ -3,7 +3,7 @@
  *
  * Commercial decisions that are open may not be guessed into a screen. So each
  * is BUILT, carries ONE SWITCH, and SHIPS OFF — and test/finance/invoices-and-fee-controls.test.ts
- * proves that off is exactly today's behaviour: the plain 3% of the allowances
+ * proves that off is exactly today's behaviour: the plain fee on the allowances
  * identified, no warning, and nothing but our fee raised on a claim at the
  * invoice stage.
  *
@@ -12,7 +12,7 @@
  *   the break fee and the abort fee                 read from the engagement letter
  *     “What is the break fee, and is there ever an abort fee or a fixed fee?” — the owner's
  *
- * THE FEE IS A FLAT 3%, AND TWO THINGS ARE NO LONGER SWITCHES.
+ * THE FEE IS FLAT (5% SINCE 14 DECEMBER 2026; 3% BEFORE), AND TWO THINGS ARE NO LONGER SWITCHES.
  *   A MINIMUM FEE — RETIRED AS DECIDED: NONE. the owner, answering "Is our fee now a
  *     flat 3% of the allowances identified — with no minimum and no bands?": "yes,
  *     flat fee of 3% of the allowances for 1 or more properties". The switched-off
@@ -94,7 +94,7 @@ export const PAYMENT_TERMS_QUESTION = 'How long does a client have to pay our in
 
 export const NO_MINIMUM_JOB_SIZE =
   'There is no minimum job size — the owner decided so on 1 September 2026 — so there is no switch for one. ' +
-  'There is no minimum fee either — decided on 15 September 2026 with the flat 3% fee.';
+  'There is no minimum fee either — decided on 15 September 2026 with the flat fee, which is 5% since 14 December 2026.';
 
 /* ================================================================== *
  * 2 · THE SWITCHES — ALL OFF
@@ -137,7 +137,7 @@ export type UpliftFactor = 'ENTITLEMENT_CHAIN' | 'PRIOR_ELECTION' | 'GRANT_FUNDI
  * and 34 were: the figures the old banded card used (the rate card paper, board item 12804368154, §3 Step 3, before the
  * flat fee suspended them), each marked "test default, not agreed", behind a switch that ships OFF, so the owner can see
  * what they would do to real-looking fees before deciding (the viability check, Word question 235). Nothing here is a
- * decision: the flat 3% stands, and with the switch off no fee anywhere moves.
+ * decision: the flat fee stands, and with the switch off no fee anywhere moves.
  *   · a complicated job: +0.5 percentage points for each factor below, at most +1.5 points however many apply
  *   · manual handling: a fixed £1,500 an engagement, where the client declines the automated register lookups
  */
@@ -361,7 +361,7 @@ export function controlReadings(controls: FeeControls = FEE_CONTROLS): ControlRe
     break_and_abort: `${controls.break_and_abort.enabled ? 'on, and it changes nothing' : 'off'}: ${NEVER_RAISED_BY_ITSELF}`,
     uplifts: controls.uplifts?.enabled === true
       ? `on, at test defaults not agreed — +${RATE_CARD_UPLIFTS.points_each} points for each complication, at most +${RATE_CARD_UPLIFTS.points_cap}, and ${formatPence(RATE_CARD_UPLIFTS.manual_handling_pence)} for manual handling`
-      : `off — no extra charge is added to the 3% (“${UPLIFTS_QUESTION}” is open)`,
+      : `off — no extra charge is added to the flat fee (“${UPLIFTS_QUESTION}” is open)`,
   };
 }
 
@@ -395,7 +395,7 @@ function agree(vs: readonly (boolean | null)[]): boolean | null {
 }
 
 /**
- * THE FEE. PLAIN FIRST — CB_FEE's own display, 3% of the allowances identified —
+ * THE FEE. PLAIN FIRST — CB_FEE's own display, a share of the allowances identified —
  * then the first-year control, if it is on. With every control off, as shipped,
  * this returns the plain fee and no warning, and nothing else about it moves.
  * THERE IS NO MINIMUM AND NO DISCOUNT IS EVER READ HERE:

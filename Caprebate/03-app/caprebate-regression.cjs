@@ -3741,12 +3741,12 @@ if (startSuite("O", "Phase 67 — condensed front door, derivation layer")) {
   (function(){
     const d = CB_FEE.display(500000, 0.25);
 
-    check("O10 — the rendered fee is 3% of ALLOWANCES IDENTIFIED, not tax saved",
-      [d.render, d.amount], [true, 15000]);
+    check("O10 — the rendered fee is 5% of ALLOWANCES IDENTIFIED, not tax saved",
+      [d.render, d.amount], [true, 25000]);
 
     check("O10 — the tax-saved reading is still computed for comparison, and is NOT what renders",
       [d.readings.of_allowances, d.readings.of_tax_saved, d.amount !== d.readings.of_tax_saved],
-      [15000, 3750, true]);
+      [25000, 6250, true]);
 
     check("O10 — the two readings differ fourfold on the same facts — the basis is load-bearing",
       d.readings.of_allowances / d.readings.of_tax_saved, 4);
@@ -4446,19 +4446,17 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
   const euFee = EUREKA.allowances * CB_FEE.RATE;
   const cmp = CB_BENEFIT.compare(euFee, eu);
 
-  check("R4 — our fee on the Eureka allowances is 3% of 73,740",
-    r2(cmp.fee), 2212.2);
+  check("R4 — our fee on the Eureka allowances is 5% of 73,740",
+    r2(cmp.fee), 3687);
 
-  /* THE FINDING, RE-DERIVED AT 3% IN PHASE 132e. At 5% the fee exceeded the
-     headline year-one relief on this case by GBP 281.64. At 3% it does not:
-     on headline figures the client is ahead in year one by GBP 1,193.16. The
-     exposure has not gone - R5 shows the real profits still put the fee above
-     the year-one cash - but it is no longer visible on the headline rate. */
-  check("R4 — at 3% fee_exceeds_year_one_benefit is FALSE on the headline figures",
-    cmp.fee_exceeds_year_one_benefit, false);
+  /* THE FINDING, AT 5% (14 December 2026). The fee exceeds the headline
+     year-one relief on this case by GBP 281.64, as it did before Phase 132e
+     lowered the fee to 3%. */
+  check("R4 — at 5% fee_exceeds_year_one_benefit is TRUE on the headline figures",
+    cmp.fee_exceeds_year_one_benefit, true);
 
-  check("R4 — and the client is ahead in year one by 1,193.16, not a rounding artefact",
-    r2(cmp.year_one_benefit - cmp.fee), 1193.16);
+  check("R4 — and the client is behind in year one by 281.64, not a rounding artefact",
+    r2(cmp.year_one_benefit - cmp.fee), -281.64);
 
   /* Over five years the client is comfortably ahead. Both numbers are
      returned because the decision needs both: the exposure is a TIMING
@@ -4466,13 +4464,13 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
      would be the wrong cap. */
   check("R4 — over five years the fee is well under the benefit",
     [cmp.fee_exceeds_cumulative_benefit, r2(cmp.fee_to_cumulative_benefit)],
-    [false, 0.18]);
+    [false, 0.29]);
 
-  check("R4 — the fee is 0.65x the year-one benefit",
-    r2(cmp.fee_to_year_one_benefit), 0.65);
+  check("R4 — the fee is 1.08x the year-one benefit",
+    r2(cmp.fee_to_year_one_benefit), 1.08);
 
   /* The third option Lakhbir has already put on the table: the fee rate is a
-     variable sales discusses with the client (3% from Phase 132e, with a
+     variable sales discusses with the client (5% since 14 December 2026, with a
      discretionary multi-site discount whose size and approver are not set). This is the number that
      conversation needs - the rate at which the fee stops exceeding the
      year-one benefit on these facts. It decides nothing. */
@@ -4490,9 +4488,9 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
      2022/23 repayment is GBP 1,010.00 and the model reproduces it exactly.
 
      This is the assertion that matters most for the decision: the headline
-     figures are the OPTIMISTIC ones. At 3% the headline says the client is
-     ahead in year one; the real profits say the fee is still more than twice
-     the year-one cash. */
+     figures are the OPTIMISTIC ones. At 5% the headline already puts the fee
+     above year one; the real profits say it is more than three times the
+     year-one cash. */
   const euP = CB_BENEFIT.assess({
     main: EUREKA.main, special: EUREKA.special, tax_rate: EUREKA.rate,
     period_start: EUREKA.period_start, is_company: false, years: 5,
@@ -4505,13 +4503,13 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
   check("R5 — the unused allowance is carried forward as a loss, not lost",
     r2(euP.scenarios[0].rows[0].loss_carried_forward), 5988.40);
 
-  check("R5 — so against the real year-one cash the 3% fee is 2.19x, not 0.65x",
-    r2(CB_BENEFIT.compare(euFee, euP).fee_to_year_one_benefit), 2.19);
+  check("R5 — so against the real year-one cash the 5% fee is 3.65x, not 1.08x",
+    r2(CB_BENEFIT.compare(euFee, euP).fee_to_year_one_benefit), 3.65);
 
-  check("R5 — and on the real profits it exceeds the year-one cash by 1,202.20",
+  check("R5 — and on the real profits it exceeds the year-one cash by 2,677",
     [CB_BENEFIT.compare(euFee, euP).fee_exceeds_year_one_benefit,
      r2(euFee - euP.year_one_benefit)],
-    [true, 1202.2]);
+    [true, 2677]);
 
   check("R5 — with no profits figure the model says so rather than assuming one",
     eu.assumptions.some(a => /no profits figure/.test(a)), true);
@@ -4539,7 +4537,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
   /* The three-valued boolean. A 25,000 fee on a 500,000 allowance at 25%
      exceeds the year-one benefit on EVERY scenario in the range, so the answer
      is true and it is earned. Where a range straddles, the answer is null -
-     which is where our own 3% fee of 15,000 now sits (R8). These are figures
+     which is where a 15,000 figure sits. These are figures
      passed to compare() directly, to test the boolean, not our fee. */
   const unC = CB_BENEFIT.compare(25000, un);
   check("R6 — the boolean is true only because every scenario agrees",
@@ -4554,8 +4552,8 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
 
   /* --- R7: BOTH SWITCHES OFF LEAVES TODAY'S RENDER UNTOUCHED ----------- */
 
-  /* The assertions in suite O already pin the rendered amount at 15,000 on a
-     500,000 allowance (3% from Phase 132e). These pin the rest of the shipped shape:
+  /* The assertions in suite O already pin the rendered amount at 25,000 on a
+     500,000 allowance (5% since 14 December 2026). These pin the rest of the shipped shape:
      the disclosure string character for character, and the fact that nothing
      new is applied to the amount. */
   /* CORRECTED 12 SEPTEMBER 2026 (Phase 127 sweep), in step with CB_FEE.DISCLOSURE.
@@ -4564,9 +4562,9 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
      that no rate is stated outside its table. Only those words changed. */
   /* CORRECTED 16 SEPTEMBER 2026 (Phase 132e): "5%" became "3%", twice, on the
      flat 3% decision. Every other word is unchanged, and this assertion is
-     what proves it. */
+     what proves it. 14 DECEMBER 2026: "3%" became "5%" again, the same way. */
   const DISCLOSURE_AS_SHIPPED =
-    "Our fee is 3% of the capital allowances identified, not 3% of the tax you "+
+    "Our fee is 5% of the capital allowances identified, not 5% of the tax you "+
     "save. Allowances are usually claimed gradually — as writing-down allowances "+
     "on a reducing balance, at the rate in force for each period — over as long as a decade, while our fee falls due "+
     "at once. That means the tax you actually save in any one year can be, and "+
@@ -4577,14 +4575,14 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
 
   check("R7 — with both switches off the rendered amount is unchanged",
     [shipped.render, shipped.amount, shipped.capped, shipped.uncapped_amount, shipped.warning],
-    [true, 15000, false, null, null]);
+    [true, 25000, false, null, null]);
 
-  check("R7 — the disclosure is byte-identical to the sentence Phase 74 wrote, at 3%",
+  check("R7 — the disclosure is byte-identical to the sentence Phase 74 wrote, at 5%",
     shipped.disclosure, DISCLOSURE_AS_SHIPPED);
 
-  check("R7 — the fee rate is the flat 3% of Phase 132e, and the basis is untouched",
+  check("R7 — the fee rate is the flat 5% of 14 December 2026, and the basis is untouched",
     [CB_FEE.RATE, shipped.readings.of_allowances, shipped.readings.of_tax_saved],
-    [0.03, 15000, 3750]);
+    [0.05, 25000, 6250]);
 
   /* --- R8: the comparison is returned on EVERY call -------------------- */
 
@@ -4606,19 +4604,17 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
      "breakeven_fee_rate_year_one"].every(k => k in refused.comparison),
     true);
 
-  /* At 5% the fee exceeded the whole range and this was true. At 3% the
-     15,000 fee sits inside the 7,500 to 22,500 range, so the honest answer is
-     null - the pool split decides it. */
+  /* At 5% the fee exceeded the whole range and this was true. At 3% it was
+     null; at 5% the 25,000 fee is above the 7,500 to 22,500 range again, so
+     the answer is true. */
   check("R8 — a rendered call carries a computed comparison with no ctx at all",
     [shipped.comparison.computed, shipped.comparison.determined,
      shipped.comparison.fee_exceeds_year_one_benefit],
-    [true, false, null]);
+    [true, false, true]);
 
   /* --- R9: each switch changes exactly one thing ----------------------- */
 
-  /* PHASE 132e. At 3% the fee no longer exceeds the Eureka HEADLINE year-one
-     relief (R4), so a switch test on the headline figures would test nothing.
-     The switches are exercised on the same file WITH its real profits, where
+  /* PHASE 132e. The switches are exercised on the same file WITH its real profits, where
      the fee does exceed the year-one cash (R5). */
   const CTX = { main: EUREKA.main, special: EUREKA.special,
                 period_start: EUREKA.period_start, is_company: false,
@@ -4629,7 +4625,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
     check("R9 — baseline: determined, exceeds, and NOTHING applied",
       [off.amount, off.capped, off.warning,
        off.comparison.determined, off.comparison.fee_exceeds_year_one_benefit],
-      [2212.2, false, null, true, true]);
+      [3687, false, null, true, true]);
 
     /* cap ON, warn OFF */
     CB_FEEGUARD.fee_cap_at_year_one_benefit = true;
@@ -4638,12 +4634,12 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
 
     check("R9 — cap ON changes the amount to the year-one benefit",
       [capped.capped, r2(capped.amount), r2(capped.uncapped_amount)],
-      [true, 1010, 2212.2]);
+      [true, 1010, 3687]);
     check("R9 — cap ON adds NO warning and does not touch the disclosure",
       [capped.warning, capped.disclosure === DISCLOSURE_AS_SHIPPED],
       [null, true]);
-    check("R9 — cap ON leaves the underlying 3%-of-allowances reading intact",
-      capped.readings.of_allowances, 2212.2);
+    check("R9 — cap ON leaves the underlying 5%-of-allowances reading intact",
+      capped.readings.of_allowances, 3687);
 
     /* warn ON, cap OFF */
     CB_FEEGUARD.fee_warn_when_exceeds_benefit = true;
@@ -4655,7 +4651,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
       ["string", true]);
     check("R9 — warn ON changes the amount by NOTHING",
       [warned.amount, warned.capped, warned.uncapped_amount],
-      [2212.2, false, null]);
+      [3687, false, null]);
     check("R9 — warn ON does not reword or replace the standing disclosure",
       warned.disclosure, DISCLOSURE_AS_SHIPPED);
 
@@ -4678,7 +4674,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
     CB_FEEGUARD.fee_cap_at_year_one_benefit = false;
     check("R9 — the cap does not fire where the benefit model is only a range",
       [d.comparison.determined, d.comparison.fee_exceeds_year_one_benefit, d.capped, d.amount],
-      [false, true, false, 15000]);
+      [false, true, false, 25000]);
   })();
 
   /* And the warning only ever appears where the comparison actually says so. */
@@ -4784,20 +4780,18 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
      rate is 26.5%, so its best possible year-one return on a pure main-pool
      claim is 18% x 26.5% = 4.77% of allowances. At 5% that was BELOW our fee,
      and no company case on WDA alone cleared it.
-     RE-DERIVED AT 3% IN PHASE 132e, THE FINDING NARROWS. 4.77% (and 14% x
-     26.5% = 3.71% from April 2026) is now ABOVE a 3% fee, so a company on
-     main-pool plant clears the fee in year one. A company on SPECIAL-RATE
-     plant does not: 6% x 26.5% = 1.59%, below 3%. The question is no longer
-     "company or not" but which pool the plant falls in. */
+     AT 5% (14 December 2026) THE FINDING IS WIDE AGAIN. 4.77% (and 14% x
+     26.5% = 3.71% from April 2026) is below a 5% fee, so no company on
+     writing-down allowances alone clears the fee in year one, on either pool. */
   (function(){
     const bestCompany = CB_BENEFIT.assess({
       main: 200000, special: 0, tax_rate: CB_RATES.rangeFor("company")[1],
       period_start: "2025-04-01", is_company: true, years: 5
     });
     const c = CB_BENEFIT.compare(200000 * CB_FEE.RATE, bestCompany);
-    check("R12 — at 3% the best company case (main pool) clears the fee in year one",
-      c.fee_exceeds_year_one_benefit, false);
-    check("R12 — its breakeven rate is 4.77%, above our 3%",
+    check("R12 — at 5% even the best company case (main pool) does not clear the fee in year one",
+      c.fee_exceeds_year_one_benefit, true);
+    check("R12 — its breakeven rate is 4.77%, below our 5%",
       Math.round(c.breakeven_fee_rate_year_one * 10000) / 10000,
       Math.round(CB_RATES.WDA.main_2012_to_2026 * CB_RATES.rangeFor("company")[1] * 10000) / 10000);
 
@@ -4806,7 +4800,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
       period_start: "2025-04-01", is_company: true, years: 5
     });
     const cs = CB_BENEFIT.compare(200000 * CB_FEE.RATE, specialCompany);
-    check("R12 — but a company on special-rate plant still does not: 1.59%, below 3%",
+    check("R12 — but a company on special-rate plant still does not: 1.59%, below 5%",
       [cs.fee_exceeds_year_one_benefit,
        Math.round(cs.breakeven_fee_rate_year_one * 10000) / 10000],
       [true, Math.round(CB_RATES.WDA.special * CB_RATES.rangeFor("company")[1] * 10000) / 10000]);
@@ -4824,7 +4818,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
 
     /* Phase 146, 22 Sep 2026. "A company on main-pool plant clears the fee" is
        true at 25% and 26.5%, NOT at the small profits rate. From April 2026 the
-       main pool writes down at 14%, and 14% x 19% = 2.66%, below a 3% fee - so
+       main pool writes down at 14%, and 14% x 19% = 2.66%, below the fee - so
        a small company on pure main-pool plant is behind in year one. Pinned so
        nobody restates the narrower finding as true of every company. */
     const smallCompany = CB_BENEFIT.assess({
@@ -4832,7 +4826,7 @@ if (startSuite("R", "Phase 77 — realised benefit vs the fee")) {
       period_start: "2026-04-01", is_company: true, years: 5
     });
     const csm = CB_BENEFIT.compare(200000 * CB_FEE.RATE, smallCompany);
-    check("R12 — but a 19% company on main-pool plant from April 2026 does not: 2.66%, below 3% (Phase 146)",
+    check("R12 — but a 19% company on main-pool plant from April 2026 does not: 2.66%, below 5% (Phase 146)",
       [csm.fee_exceeds_year_one_benefit,
        Math.round(csm.breakeven_fee_rate_year_one * 10000) / 10000],
       [true, Math.round(CB_RATES.WDA.main_from_2026 * CB_RATES.rangeFor("company")[0] * 10000) / 10000]);
@@ -5181,7 +5175,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
     [shippedFee.render, shippedFee.amount, shippedFee.reason,
      shippedFee.capped, shippedFee.uncapped_amount, shippedFee.warning,
      shippedFee.readings.of_allowances, shippedFee.readings.of_tax_saved],
-    [true, 15000, null, false, null, null, 15000, 3750]);
+    [true, 25000, null, false, null, null, 25000, 6250]);
 
   /* PHASE 132e added one more key, the no-claim threshold report (suite NC). */
   check("FG2 — and the only keys added to that object since are `gate` and the no-claim report",
@@ -5208,7 +5202,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
     (function(){ const d = CB_FEE.display(500000, 0.25, { sector: "dental" });
                  return [d.gate.enabled, d.gate.determined, d.gate.outcome, d.gate.parameter,
                          d.gate.withholds_quote, d.render, d.amount]; })(),
-    [true, false, "UNDETERMINED", "costing", false, true, 15000]);
+    [true, false, "UNDETERMINED", "costing", false, true, 25000]);
 
   /* --- FG3: N4 — UNKNOWN IS NOT A BRANCH ------------------------------- */
 
@@ -5430,7 +5424,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
 
   if (JE) {
 
-    /* £100,000 of allowances is a £3,000 fee at 3% against a £6,737.50 line. */
+    /* £100,000 of allowances is a £5,000 fee at 5% against a £6,737.50 line. */
     const on = withConfig(Object.assign({ enabled: true, jobs_per_year: 25 }, wired),
                  () => CB_FEE.display(100000, 0.25, { sector: "dental" }));
 
@@ -5445,7 +5439,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
        does. Suite R makes the same point about the fee-guard switches. */
     check("FG8 — the standing disclosure survives the refusal untouched",
       [on.disclosure === CB_FEE.DISCLOSURE, on.readings.of_allowances],
-      [true, 3000]);
+      [true, 5000]);
 
     /* Above the line the switch changes nothing at all. */
     const onAbove = withConfig(Object.assign({ enabled: true, jobs_per_year: 25 }, wired),
@@ -5453,7 +5447,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
 
     check("FG8 — ON, above the line, the quote is issued exactly as before",
       [onAbove.render, onAbove.amount, onAbove.reason, onAbove.gate.outcome],
-      [true, 15000, null, "PASS"]);
+      [true, 25000, null, "PASS"]);
 
     /* AND THE ONE THAT MATTERS MOST: on, but undetermined, refuses NOTHING.
        An operator who switches the gate on without supplying a volume gets
@@ -5464,7 +5458,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
     check("FG8 — ON but undetermined withholds nothing and quotes as usual",
       [onNoVolume.render, onNoVolume.amount, onNoVolume.gate.outcome,
        onNoVolume.gate.withholds_quote],
-      [true, 3000, "UNDETERMINED", false]);
+      [true, 5000, "UNDETERMINED", false]);
   }
 
   /* --- FG10: BOTH ON BEHAVIOURS, ON THE SHIPPED SETTINGS (Phase 132e) ----- */
@@ -5483,13 +5477,13 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
     check("FG10 — ON as shipped: a fee on or above the line PASSES and withholds nothing",
       [onLine.outcome, onLine.withholds_quote, above.outcome, above.withholds_quote],
       ["PASS", false, "PASS", false]);
-    check("FG10 — ON as shipped, end to end: £100,000 of allowances (a £3,000 fee) is withheld; £500,000 (£15,000) is quoted",
+    check("FG10 — ON as shipped, end to end: £80,000 of allowances (a £4,000 fee) is withheld; £500,000 (£25,000) is quoted",
       withConfig(wired, function(){
-        const lo = CB_FEE.display(100000, 0.25, { sector: "dental" });
+        const lo = CB_FEE.display(80000, 0.25, { sector: "dental" });
         const hi = CB_FEE.display(500000, 0.25, { sector: "dental" });
         return [lo.render, lo.amount, lo.reason, hi.render, hi.amount, hi.gate.outcome];
       }),
-      [false, null, "we will come back to you with a price", true, 15000, "PASS"]);
+      [false, null, "we will come back to you with a price", true, 25000, "PASS"]);
     check("FG10 — every determined ON answer still says its cost base is an estimate",
       [below.cost_basis_is_a_placeholder, above.cost_basis_is_a_placeholder], [true, true]);
 
@@ -5519,7 +5513,7 @@ if (startSuite("T", "Phase 113d — the engagement gate, switched on by Phase 13
         const d = CB_FEE.display(100000, 0.25, { sector: "dental" });
         return [d.render, d.amount, d.gate.outcome, d.gate.withholds_quote];
       }),
-      [true, 3000, "UNDETERMINED", false]);
+      [true, 5000, "UNDETERMINED", false]);
   }
 
   /* --- FG9: the suite put everything back ------------------------------ */
@@ -7152,7 +7146,7 @@ if (startSuite("AB", "Phase 132e — the no-claim threshold")) {
   const t = NC(low);
   check("NCT1 — £20,000 of special-rate allowances for a company at 25%: relief after our fee is below £1,000, so it fires",
     [t.outcome, t.fires, t.determined, t.threshold, Math.round(t.relief), t.fee, Math.round(t.relief_after_fee)],
-    ["BELOW_THRESHOLD", true, true, 1000, 1330, 600, 730]);
+    ["BELOW_THRESHOLD", true, true, 1000, 1330, 1000, 330]);
   check("NCT1 — the relief after our fee is the five-year cumulative relief minus the fee, and it says which relief it used",
     [t.relief === low.comparison.cumulative_benefit, t.relief_after_fee === t.relief - t.fee, t.relief_basis, t.horizon_years],
     [true, true, "cumulative_benefit", 5]);
@@ -7165,7 +7159,7 @@ if (startSuite("AB", "Phase 132e — the no-claim threshold")) {
   /* --- NCT2: it refuses no work, withholds no quote, moves no figure ----- */
   check("NCT2 — firing refuses no work and withholds no quote: the fee still renders, with no reason given",
     [low.render, low.amount, low.reason, t.refuses_work, t.withholds_quote, t.moves_figure, t.client_chooses],
-    [true, 600, null, false, false, false, true]);
+    [true, 1000, null, false, false, false, true]);
   check("NCT2 — and the fee, its readings, the disclosure and the benefit comparison are exactly what the plain fee call gives",
     (function(){
       const plain = CB_FEE.display(20000, 0.25, SPECIAL);
@@ -7183,7 +7177,7 @@ if (startSuite("AB", "Phase 132e — the no-claim threshold")) {
   const eu = NC(CB_FEE.display(73740, 0.40, EU));
   check("NCT3 — the Eureka case: relief after our fee is well above £1,000, so it does not fire and prints nothing",
     [eu.outcome, eu.fires, eu.message, Math.round(eu.relief_after_fee)],
-    ["AT_OR_ABOVE_THRESHOLD", false, null, 10340]);
+    ["AT_OR_ABOVE_THRESHOLD", false, null, 8865]);
   check("NCT3 — exactly £1,000 after our fee is not below the line; a penny less is",
     [safe(() => CB_FEE.recommendationThreshold(600, { computed: true, determined: true, cumulative_benefit: 1600, horizon_years: 5 }).fires),
      safe(() => CB_FEE.recommendationThreshold(600, { computed: true, determined: true, cumulative_benefit: 1599.99, horizon_years: 5 }).fires)],
@@ -7199,7 +7193,7 @@ if (startSuite("AB", "Phase 132e — the no-claim threshold")) {
     [typeof unsureRate.recommendation_threshold, JSON.stringify(NC(unsureRate)) === JSON.stringify(NC(absentRate))], ["object", true]);
   check("NCT4 — an unknown relief is not read as nil: relief and relief after fee are null, and no message is printed",
     [NC(unsureRate).relief, NC(unsureRate).relief_after_fee, NC(unsureRate).message, unsureRate.render, unsureRate.amount],
-    [null, null, null, true, 600]);
+    [null, null, null, true, 1000]);
 
   const unsureSplit = CB_FEE.display(20000, 0.25, { main: "not sure", special: "not sure", period_start: "2026-04-01", is_company: true });
   const absentSplit = CB_FEE.display(20000, 0.25, { period_start: "2026-04-01", is_company: true });
@@ -8236,58 +8230,58 @@ if (startSuite("AH", "Phase 151b — VAT in the £1,000 no-claim test")) {
      everything else in it must be the same as with no position at all. */
   const noPos = t => { const c = Object.assign({}, t); c.vat = Object.assign({}, t.vat); delete c.vat.client_vat_position; return J(c); };
   check("VT1 — not registered: every client VAT position gives the same test as no position at all, for a case that fires and one that does not, and each report says no VAT was counted because we are not registered",
-    safe(() => [20000, 30000].map(a => {
+    safe(() => [20000, 80000].map(a => {
       const base = noPos(NC(at(a, undefined, true)));
       return ["cannot_reclaim", "can_reclaim", "not sure", null].map(x => noPos(NC(at(a, x))) === base &&
         NC(at(a, x)).vat.treatment === "NOT_REGISTERED_NO_VAT" && NC(at(a, x)).fee_counted === NC(at(a, x)).fee); })),
     [[true, true, true, true], [true, true, true, true]]);
-  check("VT1 — not registered: £30,000 counts the £900 fee alone and stays at or above £1,000 (£1,095.72), even for a client who cannot reclaim VAT",
-    safe(() => { const t = NC(at(30000, "cannot_reclaim")); return facts(t).concat([t.vat && t.vat.treatment, t.vat && t.vat.vat]); }),
-    ["AT_OR_ABOVE_THRESHOLD", false, 900, 900, 1095.72, "NOT_REGISTERED_NO_VAT", 0]);
+  check("VT1 — not registered: £80,000 counts the £4,000 fee alone and stays at or above £1,000 (£1,321.92), even for a client who cannot reclaim VAT",
+    safe(() => { const t = NC(at(80000, "cannot_reclaim")); return facts(t).concat([t.vat && t.vat.treatment, t.vat && t.vat.vat]); }),
+    ["AT_OR_ABOVE_THRESHOLD", false, 4000, 4000, 1321.92, "NOT_REGISTERED_NO_VAT", 0]);
   check("VT1 — not registered: the £20,000 message is word for word the Phase 132e sentence, with no mention of VAT, and the report says why",
     safe(() => { const t = NC(at(20000, "cannot_reclaim"));
       return t.message === "On these figures the tax relief to you over the first 5 years is about " + gbp(t.relief) +
-        ", our fee is £600, and the relief left after our fee is " + gbp(t.relief_after_fee) + ". That is below £1,000, so we would " +
+        ", our fee is £1,000, and the relief left after our fee is " + gbp(t.relief_after_fee) + ". That is below £1,000, so we would " +
         "not normally recommend making this claim. The choice is yours: we will still do the work if you want to go ahead."
         && !/VAT/.test(t.message) && t.vat.treatment === "NOT_REGISTERED_NO_VAT"; }),
     true);
 
   /* --- VT2: registered + cannot reclaim: VAT counted, verdict flips -------- */
-  check("VT2 — registered, client cannot reclaim: £30,000 — fee £900 plus VAT £180 is £1,080 counted; relief after it £915.72, BELOW £1,000, so it fires",
-    withVat(true, 0.20, () => { const t = NC(at(30000, "cannot_reclaim"));
+  check("VT2 — registered, client cannot reclaim: £80,000 — fee £4,000 plus VAT £800 is £4,800 counted; relief after it £521.92, BELOW £1,000, so it fires",
+    withVat(true, 0.20, () => { const t = NC(at(80000, "cannot_reclaim"));
       return facts(t).concat([t.vat.treatment, t.vat.vat, r2(t.relief)]); }),
-    ["BELOW_THRESHOLD", true, 900, 1080, 915.72, "COUNTED_CLIENT_CANNOT_RECLAIM", 180, 1995.72]);
+    ["BELOW_THRESHOLD", true, 4000, 4800, 521.92, "COUNTED_CLIENT_CANNOT_RECLAIM", 800, 5321.92]);
   check("VT2 — the worked example flips across the line: the same case not registered is AT OR ABOVE, registered and not reclaimable is BELOW",
-    [safe(() => NC(at(30000, "cannot_reclaim")).outcome), withVat(true, 0.20, () => NC(at(30000, "cannot_reclaim")).outcome)],
+    [safe(() => NC(at(80000, "cannot_reclaim")).outcome), withVat(true, 0.20, () => NC(at(80000, "cannot_reclaim")).outcome)],
     ["AT_OR_ABOVE_THRESHOLD", "BELOW_THRESHOLD"]);
   check("VT2 — the message states the fee, the VAT and the total, and the relief left after both",
-    withVat(true, 0.20, () => { const m = NC(at(30000, "cannot_reclaim")).message || "";
-      return [m.indexOf("our fee is £900 plus VAT of £180, which you cannot reclaim, so £1,080 in all") >= 0,
-              m.indexOf("the relief left after our fee and its VAT is £916") >= 0, /The choice is yours/.test(m)]; }),
+    withVat(true, 0.20, () => { const m = NC(at(80000, "cannot_reclaim")).message || "";
+      return [m.indexOf("our fee is £4,000 plus VAT of £800, which you cannot reclaim, so £4,800 in all") >= 0,
+              m.indexOf("the relief left after our fee and its VAT is £522") >= 0, /The choice is yours/.test(m)]; }),
     [true, true, true]);
-  check("VT2 — fee x (1 + rate), to the penny, read from the rate as data (a 5% rate counts £45 on £900)",
-    withVat(true, 0.05, () => { const t = NC(at(30000, "cannot_reclaim")); return [t.vat.vat, r2(t.fee_counted), t.outcome]; }),
-    [45, 945, "AT_OR_ABOVE_THRESHOLD"]);
+  check("VT2 — fee x (1 + rate), to the penny, read from the rate as data (a 5% rate counts £200 on £4,000)",
+    withVat(true, 0.05, () => { const t = NC(at(80000, "cannot_reclaim")); return [t.vat.vat, r2(t.fee_counted), t.outcome]; }),
+    [200, 4200, "AT_OR_ABOVE_THRESHOLD"]);
 
   /* --- VT3: registered + can reclaim: not counted -------------------------- */
-  check("VT3 — registered, client CAN reclaim: £30,000 counts the £900 fee alone and stays at or above (£1,095.72)",
-    withVat(true, 0.20, () => { const t = NC(at(30000, "can_reclaim")); return facts(t).concat([t.vat.treatment, t.vat.vat]); }),
-    ["AT_OR_ABOVE_THRESHOLD", false, 900, 900, 1095.72, "NOT_COUNTED_CLIENT_CAN_RECLAIM", 0]);
+  check("VT3 — registered, client CAN reclaim: £30,000 counts the £4,000 fee alone and stays at or above (£1,321.92)",
+    withVat(true, 0.20, () => { const t = NC(at(80000, "can_reclaim")); return facts(t).concat([t.vat.treatment, t.vat.vat]); }),
+    ["AT_OR_ABOVE_THRESHOLD", false, 4000, 4000, 1321.92, "NOT_COUNTED_CLIENT_CAN_RECLAIM", 0]);
   check("VT3 — registered, client can reclaim, £20,000: the relief after fee is the fee-only figure, and the message says the VAT is reclaimable and not counted",
     withVat(true, 0.20, () => { const t = NC(at(20000, "can_reclaim"));
-      return [t.outcome, r2(t.fee_counted), r2(t.relief_after_fee), /£600 plus VAT, which you can reclaim and so is not counted here/.test(t.message || "")]; }),
-    ["BELOW_THRESHOLD", 600, 730.48, true]);
+      return [t.outcome, r2(t.fee_counted), r2(t.relief_after_fee), /£1,000 plus VAT, which you can reclaim and so is not counted here/.test(t.message || "")]; }),
+    ["BELOW_THRESHOLD", 1000, 330.48, true]);
 
   /* --- VT4: registered + not known: UNDETERMINED, never "do not claim" (N4) - */
-  check("VT4 — registered, client's VAT position not known: \"not sure\", never given, undefined, null, \"unsure\" and \"mixed\" are all UNDETERMINED on a case that would fire (£20,000) and on one that would pass (£30,000)",
-    withVat(true, 0.20, () => [20000, 30000].map(a => UNKNOWN.map(([, x, omit]) => NC(at(a, x, omit)).outcome))),
+  check("VT4 — registered, client's VAT position not known: \"not sure\", never given, undefined, null, \"unsure\" and \"mixed\" are all UNDETERMINED on a case that would fire (£20,000) and on one that would pass (£80,000)",
+    withVat(true, 0.20, () => [20000, 80000].map(a => UNKNOWN.map(([, x, omit]) => NC(at(a, x, omit)).outcome))),
     [UNKNOWN.map(() => "UNDETERMINED"), UNKNOWN.map(() => "UNDETERMINED")]);
   check("VT4 — and none of them fires, prints a message, or is read as a figure: fires false, message null, fee counted and relief after fee null",
-    withVat(true, 0.20, () => [20000, 30000].map(a => UNKNOWN.map(([, x, omit]) => { const t = NC(at(a, x, omit));
+    withVat(true, 0.20, () => [20000, 80000].map(a => UNKNOWN.map(([, x, omit]) => { const t = NC(at(a, x, omit));
       return [t.fires, t.message, t.fee_counted, t.relief_after_fee, t.vat.client_vat_position, t.vat.vat]; }))),
     [0, 1].map(() => UNKNOWN.map(() => [false, null, null, null, "not_known", null])));
   check("VT4 — \"not sure\" and never given give IDENTICAL reports, field by field, and so does every other unknown form",
-    withVat(true, 0.20, () => [20000, 30000].map(a => { const base = J(NC(at(a, "not sure")));
+    withVat(true, 0.20, () => [20000, 80000].map(a => { const base = J(NC(at(a, "not sure")));
       return UNKNOWN.map(([, x, omit]) => J(NC(at(a, x, omit))) === base); })),
     [UNKNOWN.map(() => true), UNKNOWN.map(() => true)]);
   check("VT4 — the reason is plain: we do not know whether the client can reclaim VAT on our fee, and we do not tell them not to claim",
@@ -8295,8 +8289,8 @@ if (startSuite("AH", "Phase 151b — VAT in the £1,000 no-claim test")) {
       return [/do not know whether you can reclaim the VAT on our fee/.test(w), /we do not tell you not to claim/.test(w), /CB_/.test(w)]; }),
     [true, true, false]);
   check("VT4 — a registered flag with no usable VAT rate is not a rate of nil: UNDETERMINED, even for a client who cannot reclaim",
-    [withVat(true, null, () => { const t = NC(at(30000, "cannot_reclaim")); return [t.outcome, t.fires, t.fee_counted, /no VAT rate is set/.test(t.why || "")]; }),
-     withVat(true, "not sure", () => NC(at(30000, "cannot_reclaim")).outcome)],
+    [withVat(true, null, () => { const t = NC(at(80000, "cannot_reclaim")); return [t.outcome, t.fires, t.fee_counted, /no VAT rate is set/.test(t.why || "")]; }),
+     withVat(true, "not sure", () => NC(at(80000, "cannot_reclaim")).outcome)],
     [["UNDETERMINED", false, null, true], "UNDETERMINED"]);
   check("VT4 — the unknowns still behave as before this phase where the relief or the fee is itself unknown (the older reason wins)",
     withVat(true, 0.20, () => [/no fee for this case yet/.test(NC(CB_FEE.display(null, 0.25, { client_vat: "not sure" })).why || ""),
@@ -8306,15 +8300,15 @@ if (startSuite("AH", "Phase 151b — VAT in the £1,000 no-claim test")) {
   /* --- VT5: nothing else moves; five years; marked for the adviser -------- */
   check("VT5 — registered and counting VAT moves no figure: render, amount, reason, readings and the benefit comparison are those of the unregistered call",
     (function(){
-      const plain = safe(() => at(30000, "cannot_reclaim"));
-      const vat = withVat(true, 0.20, () => at(30000, "cannot_reclaim"));
+      const plain = safe(() => at(80000, "cannot_reclaim"));
+      const vat = withVat(true, 0.20, () => at(80000, "cannot_reclaim"));
       const strip = o => { if (!o || typeof o !== "object") return String(o); const c = Object.assign({}, o); delete c.recommendation_threshold; return J(c); };
       return [strip(vat) === strip(plain), vat && vat.amount, vat && vat.render, NC(vat).refuses_work, NC(vat).withholds_quote, NC(vat).moves_figure];
     })(),
-    [true, 900, true, false, false, false]);
+    [true, 4000, true, false, false, false]);
   check("VT5 — five years was already the measure and still is: the relief is CB_BENEFIT's five-year cumulative relief, with or without VAT",
-    [CB_BENEFIT.HORIZON, safe(() => NC(at(30000, "cannot_reclaim")).horizon_years),
-     withVat(true, 0.20, () => { const t = NC(at(30000, "cannot_reclaim")); return [t.horizon_years, t.relief_basis]; })],
+    [CB_BENEFIT.HORIZON, safe(() => NC(at(80000, "cannot_reclaim")).horizon_years),
+     withVat(true, 0.20, () => { const t = NC(at(80000, "cannot_reclaim")); return [t.horizon_years, t.relief_basis]; })],
     [5, 5, [5, "cumulative_benefit"]]);
   check("VT5 — the direct call takes the client's VAT position as its fourth argument, and three arguments are unchanged",
     [withVat(true, 0.20, () => CB_FEE.recommendationThreshold(900, { computed: true, determined: true, cumulative_benefit: 1995.72, horizon_years: 5 }, false, "cannot_reclaim").outcome),
@@ -8322,7 +8316,7 @@ if (startSuite("AH", "Phase 151b — VAT in the £1,000 no-claim test")) {
      safe(() => CB_FEE.recommendationThreshold(900, { computed: true, determined: true, cumulative_benefit: 1995.72, horizon_years: 5 }).outcome)],
     ["BELOW_THRESHOLD", "UNDETERMINED", "AT_OR_ABOVE_THRESHOLD"]);
   check("VT5 — the VAT wording is marked for the tax adviser, in the metadata and in the code comment",
-    [safe(() => V().awaiting_tax_adviser_review), safe(() => NC(at(30000, "cannot_reclaim")).vat.awaiting_tax_adviser_review),
+    [safe(() => V().awaiting_tax_adviser_review), safe(() => NC(at(80000, "cannot_reclaim")).vat.awaiting_tax_adviser_review),
      (function(){ const s = src.slice(src.indexOf("var CB_FEE"), src.indexOf("var CB_FEEGUARD")); const i = s.indexOf("VAT IN THE NO-CLAIM TEST");
        return i >= 0 && /AWAITING THE TAX ADVISER'S REVIEW/.test(s.slice(i)) && /NEW CLIENT-FACING WORDING, AWAITING THE TAX ADVISER'S REVIEW/.test(s.slice(i)); })()],
     [true, true, true]);
@@ -8529,11 +8523,11 @@ if (startSuite("AI", "Phase 153b — tax readings built on our recommendation"))
     check("AI10 — registered with the switch OFF: the comparison is the fee alone, as today",
       withSet(true, false, () => J(C("cannot_reclaim"))) === J(C("cannot_reclaim")), true);
     const y1 = C().year_one_benefit;
-    check("AI10 — registered, switch on, the client cannot reclaim: the fee counted is £900 plus £180 VAT, the fee stays £900, and the year-one verdict is taken on £1,080",
-      withSet(true, true, () => { const c = C("cannot_reclaim"); return [c.fee, c.fee_counted, c.fee_vat.treatment, c.fee_exceeds_year_one_benefit === (1080 > y1)]; }),
-      [900, 1080, "COUNTED_CLIENT_CANNOT_RECLAIM", true]);
+    check("AI10 — registered, switch on, the client cannot reclaim: the fee counted is £1,500 plus £300 VAT, the fee stays £1,500, and the year-one verdict is taken on £1,800",
+      withSet(true, true, () => { const c = C("cannot_reclaim"); return [c.fee, c.fee_counted, c.fee_vat.treatment, c.fee_exceeds_year_one_benefit === (1800 > y1)]; }),
+      [1500, 1800, "COUNTED_CLIENT_CANNOT_RECLAIM", true]);
     check("AI10 — registered, switch on, the client can reclaim: the fee alone",
-      withSet(true, true, () => { const c = C("can_reclaim"); return [c.fee, c.fee_counted, c.fee_vat.treatment]; }), [900, 900, "NOT_COUNTED_CLIENT_CAN_RECLAIM"]);
+      withSet(true, true, () => { const c = C("can_reclaim"); return [c.fee, c.fee_counted, c.fee_vat.treatment]; }), [1500, 1500, "NOT_COUNTED_CLIENT_CAN_RECLAIM"]);
     check("AI10 N4 — registered, switch on, the position \"not sure\" and never given (both asserted): no fee counted, and a verdict only where the fee with and without VAT agree",
       withSet(true, true, () => ["not sure", undefined].map(v => { const c = C(v), plain = withSet(false, false, () => C(v));
         return [c.fee_counted, c.fee_vat.treatment, c.fee_exceeds_year_one_benefit === null || c.fee_exceeds_year_one_benefit === plain.fee_exceeds_year_one_benefit]; })),

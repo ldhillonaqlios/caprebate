@@ -500,7 +500,7 @@ describe('the estimated fee on the claim', () => {
       const db = h.made.app.db;
       const d = dunmarrow(db);
       const expected = V.expectedFees(db).find((e) => e.claim_id === d.atInvoice);
-      assert.ok(expected && expected.expected_pence === 493_500, 'the finance view does not expect the seeded fee (3% of £164,500)');
+      assert.ok(expected && expected.expected_pence === 822_500, 'the finance view does not expect the seeded fee (5% of £164,500)');
       for (const role of ['admin', 'accounting']) {
         const c = await h.signIn(role);
         const v = JSON.parse((await c.get(`/staff/claims/${d.atInvoice}/view.json`)).body) as C.ClaimView;
@@ -512,7 +512,7 @@ describe('the estimated fee on the claim', () => {
         const c = await h.signIn(role);
         const r = await c.get(`/staff/claims/${d.atInvoice}/view.json`);
         assert.equal([...keys(JSON.parse(r.body))].includes('estimated_fee'), false, `${role} was given the estimated fee`);
-        assert.equal(r.body.includes(formatPence(493_500)), false, `${role} was given the fee as text`);
+        assert.equal(r.body.includes(formatPence(822_500)), false, `${role} was given the fee as text`);
         assert.equal((await c.get(`/staff/claims/${d.atInvoice}`)).body.includes('Our estimated fee'), false, `${role}’s page draws the fee`);
       }
       // N4: a claim with no sign-off record — the figure the fee needs is not known.
@@ -1019,7 +1019,7 @@ describe('the defects the guide found by running every exercise on the demo', ()
       const raised = await accounting.post(`/staff/finance/claims/${d.atInvoice}/raise`, { kind: 'FEE' });
       assert.equal(raised.status, 303, visible(raised.body).slice(0, 300));
       const inv = db.get<{ fee_pence: number; claim_value_pence: number }>('SELECT fee_pence, claim_value_pence FROM invoices WHERE claim_id = ?', [d.atInvoice]);
-      assert.deepEqual({ ...inv }, { fee_pence: 493_500, claim_value_pence: 16_450_000 });
+      assert.deepEqual({ ...inv }, { fee_pence: 822_500, claim_value_pence: 16_450_000 });
     } finally { h.close(); }
   });
 });
