@@ -12,6 +12,8 @@
 !/public/robots.txt
 !/.devcontainer/
 !/README.md
+# AGENTS.md: the project rules Codex and other coding agents read.
+!/AGENTS.md
 !/api/
 !/vercel.ts
 !/package.json
