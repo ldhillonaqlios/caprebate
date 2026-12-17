@@ -109,6 +109,21 @@ export function getSurveyPacksIdByJobId<T extends Row = Row>(db: Db, params: rea
 export function getSurveyPacksIdPropertyIdByJobId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
   return db.get<T>('SELECT id, property_id FROM survey_packs WHERE job_id = ?', params);
 }
+/* Online evidence for a line's rate (migration 126). */
+export function insertSurveyPackWebEvidence(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO survey_pack_web_evidence (id, pack_id, line_key, what, price_pence, per, vat, kind, source_name, source_url, seen_on, note, found_by, by_user, at) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', params);
+}
+export function listSurveyPackWebEvidenceByPackId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return fillUsers(db, db.all<T>('SELECT e.id, e.line_key, e.what, e.price_pence, e.per, e.vat, e.kind, e.source_name, e.source_url, e.seen_on, e.note, e.found_by, e.by_user AS by_name, e.at ' +
+    'FROM survey_pack_web_evidence e WHERE e.pack_id = ? AND NOT EXISTS (SELECT 1 FROM survey_pack_web_withdrawn w WHERE w.evidence_id = e.id) ORDER BY e.at ASC, e.id ASC', params), { by_name: 'display_name' });
+}
+export function getSurveyPackWebEvidencePackIdById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT e.pack_id, e.line_key FROM survey_pack_web_evidence e WHERE e.id = ?', params);
+}
+export function insertSurveyPackWebWithdrawn(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO survey_pack_web_withdrawn (evidence_id, reason, by_user, at) VALUES (?, ?, ?, ?)', params);
+}
 export function insertSurveyPacks(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('INSERT INTO survey_packs (id, job_id, property_id, created_at, created_by) VALUES (?, ?, ?, ?, ?)', params);
 }

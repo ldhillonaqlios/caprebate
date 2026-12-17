@@ -39,11 +39,12 @@ import { applyGrants, payerReduces, type GrantReading, type GrantSwitches } from
 import { moneyReadingsHere, type MoneyReadings } from '../../shared/index.ts';
 import { acquisitionDateReading, elementName, latestFacts, packGrantsFor } from '../claims/index.ts';
 import { bcisDataHere, bcisDrafts, bcisLocationNamed, indexBetween, type BcisDraft, type RateBasis } from './bcis-data.ts';
+import { matchLines, type Match, type WebPrice } from './match-engine.ts';
 import { councilAreaOf, floorAreaForSite, pricePaidSale, propertyTenure, siteAreaFlag, siteAreaOf } from '../claims/index.ts';
 import { shippedGrantSwitches } from './grant-checks.ts';
 import { getRegisterRecordsFieldsJsonObtainedAtByBusinessIdSourceId4, listRegisterRecordsFieldsJsonPropertyIdByBusinessIdSourceId2 } from '../../integrations/index.ts';
 import { getClaimsPById, listPropertiesIdLabelByBusinessId3 } from '../claims/index.ts';
-import { getSurveyPacksIdPropertyIdByJobId, insertSurveyPackAddedLines, insertSurveyPackEntriesByPackId, insertSurveyPackEntriesByPackId2, insertSurveyPacks, listSurveyPackAddedLinesIdLabelByPackId, listSurveyPackEntriesIdSeqByPackId, listSurveyorRoomCountsRoomIdRoomCountByJobId, updateSurveyPacksPropertyIdByIdPropertyId } from './data.ts';
+import { getSurveyPackWebEvidencePackIdById, insertSurveyPackWebEvidence, insertSurveyPackWebWithdrawn, listSurveyPackWebEvidenceByPackId, getSurveyPacksIdPropertyIdByJobId, insertSurveyPackAddedLines, insertSurveyPackEntriesByPackId, insertSurveyPackEntriesByPackId2, insertSurveyPacks, listSurveyPackAddedLinesIdLabelByPackId, listSurveyPackEntriesIdSeqByPackId, listSurveyorRoomCountsRoomIdRoomCountByJobId, updateSurveyPacksPropertyIdByIdPropertyId } from './data.ts';
 
 /**
  * `grantSwitches` is for the tests alone: it stands in for CB_CTA's two grant switches so chapter 15 can be
@@ -209,9 +210,19 @@ export type Change = {
   readonly line_key: string | null; readonly line_label: string | null; readonly field: PackField; readonly words: string;
 };
 
+/** One price found online for a line, as kept (migration 126). A withdrawn one is not here. */
+export type WebEvidenceRow = {
+  readonly id: string; readonly line: string; readonly what: string; readonly price_pence: number;
+  readonly per: WebPrice['per']; readonly vat: WebPrice['vat']; readonly kind: WebPrice['kind'];
+  readonly source_name: string; readonly source_url: string; readonly seen_on: string; readonly note: string | null;
+  readonly found_by: string; readonly by_name: string; readonly at: string;
+};
+
 export type PackView = {
   readonly job: PackJob;
   readonly pack_id: string | null;
+  /** Prices found online, each with its page and day. Inert until the surveyor uses a match that comes from them. */
+  readonly web_evidence: readonly WebEvidenceRow[];
   readonly property: PropertyChoice | null;
   /** The company's properties, offered when nobody has said which one this pack is for. */
   readonly property_choices: readonly PropertyChoice[];
@@ -239,6 +250,8 @@ export type PackView = {
   readonly purchase_w3: boolean;
   /** How the rates are priced — the BCIS drafts, one day, their sources, and section 562 both ways. */
   readonly pricing: Pricing;
+  /** The closest BCIS evidence for lines with no rate (src/modules/survey/match-engine.ts). Proposals only: nothing is entered until the surveyor accepts. */
+  readonly matches: readonly Match[];
   /** The money added to or taken off the purchase, in words and pence. */
   readonly money: PackMoney;
   /** Of the purchase's main pool, what has an expected life of 25 years or more (s.91) — the
@@ -652,8 +665,19 @@ export function packView(d: PackDeps, actor: Actor, job_id: string): PackView {
   // The legal check is the purchase's. Failed, with work since, it stops the purchase only.
   const purchaseW3 = applies && works.length > 0 && legalVerdictForJob(d.db, job.id, d.now())?.level === 'RED';
 
+  // The closest BCIS evidence for lines with no rate. Only real BCIS data: the test system's invented figures have none.
+  const matchData = bcisDataHere();
+  const web_evidence: readonly WebEvidenceRow[] = pack === undefined ? [] : listSurveyPackWebEvidenceByPackId<WebEvidenceRow & { line_key: string }>(d.db, [pack.id])
+    .map(({ line_key, ...r }) => ({ ...r, line: line_key }));
+  const matches: readonly Match[] = matchData.data === null || matchData.data.kind !== 'BCIS' || bcis.type_name === null || property === null ? [] : matchLines(
+    lines.map((l) => ({ id: l.id, removed: l.removed, qty_milli: l.qty_milli.value, rate_pence: l.rate_pence.value,
+      cost_pence: l.qty_milli.value !== null && l.rate_pence.value !== null ? Math.round((l.qty_milli.value * l.rate_pence.value) / 1000) : null })),
+    { data: matchData.data, type_name: bcis.type_name, gia_milli: inputs.gia_milli_m2.value, k: bcis.location.factor * (bcis.index.factor ?? 1), priced_at: bcis.priced_at,
+      evidence: web_evidence.map((e) => ({ id: e.id, line: e.line, what: e.what, price_pence: e.price_pence, per: e.per, vat: e.vat, kind: e.kind, source_name: e.source_name, seen_on: e.seen_on })),
+      index_back: (from) => (purchase === null || from === purchase ? 1 : indexBetween(from, purchase).factor) });
+
   return {
-    job, pack_id: pack?.id ?? null, property, property_choices: choices,
+    job, pack_id: pack?.id ?? null, web_evidence, property, property_choices: choices, matches,
     inputs, lines, sums: combined(reading.sums, applies && !purchaseW3, works, onClaim.filter((g) => g.paid_to !== 'PAST_OWNER' && (g.event_id === null || g.event_id === undefined)).length), grants, vat, shared_area, cost,
     events, purchase_applies: applies, purchase_sums: reading.sums, works, purchase_w3: purchaseW3, pricing, money: moneyView, leads,
     long_life: resolve(null, 'long_life', none),
@@ -704,14 +728,14 @@ function insertEntry(d: PackDeps, actor: Actor, pack_id: string, line_key: strin
 }
 
 /** The sources a surveyor may give a rate they type (BCIS's own drafts carry theirs). */
-export const RATE_BASES = Object.freeze(['BCIS', 'QS_SCHEDULE', 'CONTRACTOR_INVOICE', 'PRICE_BOOK'] as const);
+export const RATE_BASES = Object.freeze(['BCIS', 'QS_SCHEDULE', 'CONTRACTOR_INVOICE', 'PRICE_BOOK', 'ESTIMATE'] as const);
 export type RateSourceForm = { rate_basis?: string; rate_ref?: string; rate_priced_at?: string };
 
 /** A typed rate's source: all three, or none (then the rate has no source, and the pack is not approved with it). */
 function parseRateSource(f: RateSourceForm): { ok: true; src: { basis: string | null; ref: string | null; priced_at: string | null } } | { ok: false; why: string; field: string } {
   const basis = (f.rate_basis ?? '').trim(), ref = (f.rate_ref ?? '').replace(/\s+/g, ' ').trim(), at = (f.rate_priced_at ?? '').trim();
   if (basis === '' && ref === '' && at === '') return { ok: true, src: { basis: null, ref: null, priced_at: null } };
-  if (!(RATE_BASES as readonly string[]).includes(basis)) return { ok: false, field: 'rate_basis', why: 'Say where the rate comes from: BCIS, a quantity surveyor’s priced schedule, the contractor’s invoice, or a price book.' };
+  if (!(RATE_BASES as readonly string[]).includes(basis)) return { ok: false, field: 'rate_basis', why: 'Say where the rate comes from. It is BCIS, a priced schedule, an invoice, a price book, or an estimate.' };
   if (ref === '') return { ok: false, field: 'rate_ref', why: 'Say which one: the BCIS reference, the schedule’s item, the invoice number or the price book’s page.' };
   if (ref.length > 200) return { ok: false, field: 'rate_ref', why: 'Keep the reference under 200 characters.' };
   const d = parsePackDate(at);
@@ -924,6 +948,83 @@ export function saveLine(d: PackDeps, actor: Actor, job_id: string, f: LineForm)
     if (p.v.pool !== null && !(l.pool === p.v.pool && isEntry(l.pool_source))) { insertEntry(d, actor, pack_id, l.id, 'pool', null, p.v.pool, f.reason); changed.push('pool'); }
     if (changed.length === 0) return { ok: false, why: 'Nothing changed. Type a new value in at least one box.' };
     audit(d, actor, view, 'line', l.id, changed);
+    return { ok: true };
+  });
+}
+
+/**
+ * ACCEPT THE CLOSEST MATCH. The engine proposes (src/modules/survey/match-engine.ts); this is the surveyor saying yes. It is read
+ * again here, never taken from the page, and entered through `saveLine` like any typed rate: their name, their reason,
+ * and the source type (BCIS for an item that is this very thing, ESTIMATE for anything nearer or wider).
+ */
+export function acceptMatch(d: PackDeps, actor: Actor, job_id: string, f: { line: string; reason: string; seq: string }): PackResult {
+  const view = packView(d, actor, job_id);
+  const m = view.matches.find((x) => x.line === f.line);
+  if (m === undefined || !m.acceptable || m.basis === null || m.rate_pence === null || m.qty_milli === null) {
+    return { ok: false, field: 'line', why: 'There is no match to accept for this line.' };
+  }
+  const day = m.priced_at ?? view.pricing.bcis.priced_at ?? view.pricing.purchase;
+  if (day === null) return { ok: false, field: 'line', why: 'The purchase date is not known, so the match has no day to be priced at.' };
+  const reason = f.reason.trim() === '' ? `Accepted the closest match (${m.tier === 'WEB' ? 'prices found online' : `BCIS ${m.tier.toLowerCase().replace('_', ' ')}`}): ${m.matched}`.slice(0, 500) : f.reason;
+  return saveLine(d, actor, job_id, { line: f.line, qty: String(m.qty_milli / 1000), rate: (m.rate_pence / 100).toFixed(2), qpct: '', pool: '', reason, seq: f.seq,
+    rate_basis: m.basis, rate_ref: m.ref, rate_priced_at: day });
+}
+
+
+/* ================================================================== *
+ * PRICES FOUND ONLINE (Phase 164c, migration 126)
+ * ================================================================== */
+
+export const WEB_PER = Object.freeze(['ITEM', 'SYSTEM', 'M2', 'M', 'POINT'] as const);
+export const WEB_VAT = Object.freeze(['EXCL', 'INCL', 'UNKNOWN'] as const);
+export const WEB_KIND = Object.freeze(['PRODUCT_PRICE', 'COST_GUIDE', 'SUPPLIER_QUOTE_PUBLISHED'] as const);
+const WEB_PRICE_LIMIT_PENCE = 1_000_000_000;
+
+export type WebEvidenceForm = {
+  line: string; what: string; price: string; per: string; vat: string; kind: string; source_name: string; source_url: string;
+  seen_on: string; note: string; found_by: string; reason: string; seq: string;
+};
+
+/**
+ * RECORD A PRICE FOUND ONLINE. What the page said, the price as shown, whether VAT is in it, the page's address, the day it
+ * was seen, and who found it (a person, or "Claude (AI)": a person still checks it). Never edited, never deleted: a wrong
+ * one is withdrawn, with a reason. It changes no rate until the surveyor uses the match that comes from it.
+ */
+export function addWebEvidence(d: PackDeps, actor: Actor, job_id: string, f: WebEvidenceForm): PackResult {
+  const what = f.what.replace(/\s+/g, ' ').trim(), name = f.source_name.replace(/\s+/g, ' ').trim(), by = f.found_by.replace(/\s+/g, ' ').trim();
+  const url = f.source_url.trim(), note = f.note.replace(/\s+/g, ' ').trim();
+  if (what === '' || what.length > 200) return { ok: false, field: 'what', why: 'Say what the price is for, in up to 200 characters.' };
+  const price = parseMoney(f.price);
+  if (!price.ok || price.value <= 0 || price.value > WEB_PRICE_LIMIT_PENCE) return { ok: false, field: 'price', why: 'Type the price in pounds as the page shows it, for example 249 or 1,847.50.' };
+  if (!(WEB_PER as readonly string[]).includes(f.per)) return { ok: false, field: 'per', why: 'Say what the price is for: one item, a whole system, a square metre, a metre or a point.' };
+  if (!(WEB_VAT as readonly string[]).includes(f.vat)) return { ok: false, field: 'vat', why: 'Say whether the price has VAT in it, or that the page does not say.' };
+  if (!(WEB_KIND as readonly string[]).includes(f.kind)) return { ok: false, field: 'kind', why: 'Say what kind of price it is: a product price, a cost guide or a published supplier price.' };
+  if (name === '' || name.length > 120) return { ok: false, field: 'source_name', why: 'Name the page’s owner, for example the supplier, in up to 120 characters.' };
+  if (!/^https:\/\/[^\s]+$/.test(url) || url.length > 500) return { ok: false, field: 'source_url', why: 'Give the page’s web address. It starts with https:// and has no spaces.' };
+  const day = parsePackDate(f.seen_on);
+  if (!day.ok) return { ok: false, field: 'seen_on', why: `The day you saw the price: ${day.why}` };
+  const seen = packDateIso(day.value) as string;
+  if (seen > d.now().slice(0, 10)) return { ok: false, field: 'seen_on', why: 'The day you saw the price cannot be in the future.' };
+  if (note.length > 500) return { ok: false, field: 'note', why: 'Keep the note under 500 characters.' };
+  if (by === '' || by.length > 80) return { ok: false, field: 'found_by', why: 'Say who found it, in up to 80 characters.' };
+  return begin(d, actor, job_id, f.reason, f.seq, ({ view, pack_id }) => {
+    const l = view.lines.find((x) => x.id === f.line);
+    if (l === undefined) return { ok: false, field: 'line', why: 'That line is not in this pack.' };
+    if (l.removed) return { ok: false, field: 'line', why: 'That line is taken out. Put it back first.' };
+    insertSurveyPackWebEvidence(d.db, [d.newId(), pack_id, l.id, what, price.value, f.per, f.vat, f.kind, name, url, seen, note === '' ? null : note, by, actor.id, d.now()]);
+    audit(d, actor, view, 'web_evidence', l.id, ['price']);
+    return { ok: true };
+  });
+}
+
+/** Take a price found online back, with a reason. The price stays in the record; the closest match stops using it. */
+export function withdrawWebEvidence(d: PackDeps, actor: Actor, job_id: string, f: { id: string; reason: string; seq: string }): PackResult {
+  return begin(d, actor, job_id, f.reason, f.seq, ({ view, pack_id }) => {
+    const row = getSurveyPackWebEvidencePackIdById<{ pack_id: string; line_key: string }>(d.db, [f.id]);
+    if (row === undefined || row.pack_id !== pack_id) return { ok: false, field: 'id', why: 'That price is not in this pack.' };
+    if (!view.web_evidence.some((e) => e.id === f.id)) return { ok: false, field: 'id', why: 'That price is already withdrawn.' };
+    insertSurveyPackWebWithdrawn(d.db, [f.id, f.reason.trim(), actor.id, d.now()]);
+    audit(d, actor, view, 'web_evidence_withdrawn', row.line_key, ['price']);
     return { ok: true };
   });
 }

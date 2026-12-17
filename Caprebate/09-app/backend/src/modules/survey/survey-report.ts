@@ -92,6 +92,10 @@ export type ReportModel = {
   readonly rate_sources: readonly { readonly label: string; readonly words: string }[];
   /** True where any rate is a test rate (invented figures, not BCIS): the report says so at the top. */
   readonly test_rates: boolean;
+  /** Some rate is an estimate worked out from other evidence, not a price for the item: the report says so. */
+  readonly estimates: boolean;
+  /** Prices found online, each with its page and day, as approved. Empty where none were recorded. */
+  readonly web_evidence: readonly { readonly label: string; readonly words: string; readonly url: string }[];
 };
 
 export const PURCHASE_LEDE = 'When you buy a building, its price is split three ways. There is the land, the building itself, and the fixtures that qualify for tax relief. The law says how (section 562 of the Capital Allowances Act 2001). We share it out by what each part would cost to build again today.';
@@ -142,13 +146,25 @@ function clock(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 }
 
+const WEB_UNIT_WORDS: Readonly<Record<string, string>> = Object.freeze({ ITEM: 'each', SYSTEM: 'for a system', M2: 'a square metre', M: 'a metre', POINT: 'a point' });
+const WEB_VAT_WORDS: Readonly<Record<string, string>> = Object.freeze({ EXCL: 'before VAT', INCL: 'with VAT in it', UNKNOWN: 'the page does not say if VAT is in it' });
+const WEB_KIND_WORDS: Readonly<Record<string, string>> = Object.freeze({ PRODUCT_PRICE: 'a product price, supply only', COST_GUIDE: 'a cost guide', SUPPLIER_QUOTE_PUBLISHED: 'a published supplier price' });
+
+/** The prices found online as approved, one sentence each and the page's address. A version approved before has none. */
+function webEvidenceWords(x: unknown): ReportModel['web_evidence'] {
+  const list = (x as { web_evidence?: readonly { label: string; what: string; price_pence: number; per: string; vat: string; kind: string; source_name: string;
+    source_url: string; seen_on: string; note: string | null; found_by: string }[] }).web_evidence ?? [];
+  return list.map((e) => ({ label: e.label, url: e.source_url,
+    words: `${e.what}. ${poundsWords(e.price_pence)} ${WEB_UNIT_WORDS[e.per] ?? e.per}, ${WEB_VAT_WORDS[e.vat] ?? e.vat}, ${WEB_KIND_WORDS[e.kind] ?? e.kind}. ${e.source_name}, seen ${longDate(e.seen_on)}. Found by ${e.found_by}.${e.note === null || e.note === '' ? '' : ` ${e.note}`}` }));
+}
+
 /** A rate's own source as a label — BCIS, a QS schedule, an invoice, a price book, a test rate, or no
  *  source — never just "Surveyor". The full reference is listed under "Where each rate comes from". */
 function rateChip(s: Source | null): Chip {
   const b = s?.basis ?? null;
   if (s === null || s === undefined) return { kind: 'NONE', words: '' };
   if (b === null || b === undefined) return { kind: 'SURVEYOR', words: 'No source' };
-  const words = b.kind === 'BCIS' ? 'BCIS' : b.kind === 'TEST_PLACEHOLDER' ? 'TEST RATE' : b.kind === 'QS_SCHEDULE' ? 'QS schedule' : b.kind === 'CONTRACTOR_INVOICE' ? 'Invoice' : 'Price book';
+  const words = b.kind === 'BCIS' ? 'BCIS' : b.kind === 'TEST_PLACEHOLDER' ? 'TEST RATE' : b.kind === 'QS_SCHEDULE' ? 'QS schedule' : b.kind === 'CONTRACTOR_INVOICE' ? 'Invoice' : b.kind === 'ESTIMATE' ? 'ESTIMATE' : 'Price book';
   return { kind: s.kind === 'DRAFT' ? 'DRAFT' : 'SURVEYOR', words };
 }
 
@@ -325,6 +341,8 @@ function reportModelAsMade(x: Snapshot, fingerprint: string, ctx: ReturnContext)
     rate_sources: [{ label: 'The whole-building rate', words: rateSourceWords(iv.building_rate_pence.source) },
       ...live.filter((l) => l.rate_pence.value !== null).map((l) => ({ label: l.label, words: rateSourceWords(l.rate_pence.source) }))],
     test_rates: [iv.building_rate_pence, ...live.map((l) => l.rate_pence)].some((v) => v.source?.basis?.kind === 'TEST_PLACEHOLDER'),
+    estimates: [iv.building_rate_pence, ...live.map((l) => l.rate_pence)].some((v) => v.source?.basis?.kind === 'ESTIMATE'),
+    web_evidence: webEvidenceWords(x),
   };
 }
 
@@ -398,6 +416,7 @@ export function reportHtml(m: ReportModel, links: { pdf: string | null }): Safe 
     <section class="rp-sheet">
       <h2 class="rp-h"><span>01</span>How the figure is worked out</h2>
       ${m.test_rates ? h`<p class="rp-test" role="note"><b>Test rates.</b> Some rates in this report are invented test figures, not BCIS. It is not a real valuation.</p>` : raw('')}
+      ${m.estimates ? h`<p class="rp-test" role="note"><b>Estimates.</b> Some rates in this report are estimates worked out from other evidence, not prices for the item itself. Each is marked ESTIMATE and is for the surveyor to check.</p>` : raw('')}
       <p class="rp-lede">${m.method_lede}</p>
       <ol class="rp-flow">${m.flow.map((f, i) => h`<li${i === m.flow.length - 1 ? raw(' class="rp-end"') : raw('')}>${f.label}<b>${f.value}</b><small>${f.note}</small></li>`)}</ol>
       <div class="rp-calc"><p><b>The sum, in full.</b> ${m.sum_words.join(' ')}</p></div>
@@ -428,6 +447,9 @@ export function reportHtml(m: ReportModel, links: { pdf: string | null }): Safe 
       ${m.taken_out.length === 0 ? raw('') : h`<h3>Checked and not in this building (${String(m.taken_out.length)})</h3><p class="rp-note">${m.taken_out.join('; ')}. The surveyor took each out with a reason, kept with this report.</p>`}
       <h3>Where each rate comes from</h3>
       <ul class="rp-sources">${m.rate_sources.map((r) => h`<li><b>${r.label}.</b> ${r.words}</li>`)}</ul>
+      ${m.web_evidence.length === 0 ? raw('') : h`<h3>Prices found online</h3>
+      <p class="rp-note">These prices are the ones the estimates were worked out from. Each is the price on the day it was seen. The pack brings it back to the purchase date by the BCIS index. The surveyor checks each page.</p>
+      <ul class="rp-sources">${m.web_evidence.map((r) => h`<li><b>${r.label}.</b> ${r.words} <span class="rp-url">${r.url}</span></li>`)}</ul>`}
     </section>
 
     <section class="rp-sheet">
@@ -635,6 +657,7 @@ export function reportPdf(m: ReportModel): { bytes: Uint8Array; unshown: number 
   c.heading('01', 'How the figure is worked out');
   // A report with any test rate says so before anything else in the method.
   if (m.test_rates) c.para('TEST RATES. Some rates in this report are invented test figures, not BCIS. It is not a real valuation.', { size: 11, color: C.ink, after: 8 });
+  if (m.estimates) c.para('ESTIMATES. Some rates in this report are estimates worked out from other evidence, not prices for the item itself. Each is marked ESTIMATE and is for the surveyor to check.', { size: 11, color: C.ink, after: 8 });
   c.para(m.method_lede, { size: 11, color: C.ink, after: 12 });
   const boxW = W / m.flow.length;
   m.flow.forEach((f, i) => {
@@ -762,6 +785,14 @@ export function reportPdf(m: ReportModel): { bytes: Uint8Array; unshown: number 
   c.text(L, c.y, 'Where each rate comes from', 'Times-Bold', 13, C.ink);
   c.y += 6;
   for (const r of m.rate_sources) c.para(`${r.label}. ${r.words}`, { size: 8.5, color: C.mut, after: 2 });
+  if (m.web_evidence.length > 0) {
+    c.need(40);
+    c.y += 10;
+    c.text(L, c.y, 'Prices found online', 'Times-Bold', 13, C.ink);
+    c.y += 6;
+    c.para('These prices are the ones the estimates were worked out from. Each is the price on the day it was seen. The pack brings it back to the purchase date by the BCIS index. The surveyor checks each page.', { size: 8.5, color: C.mut, after: 4 });
+    for (const r of m.web_evidence) c.para(`${r.label}. ${r.words} ${r.url}`, { size: 8, color: C.mut, after: 2 });
+  }
 
   /* ---------------------------------------------------------- 4 · the legal check, and next */
   c.page();

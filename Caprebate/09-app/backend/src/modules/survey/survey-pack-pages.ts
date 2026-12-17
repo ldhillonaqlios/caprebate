@@ -5,6 +5,9 @@
  *   GET  /staff/survey/{job}/pack?ch=10[&edit=LINE|&add=1]    a chapter (an edit form opens in place, no script)
  *   POST /staff/survey/{job}/pack/value      one of the four values that belong to the whole pack
  *   POST /staff/survey/{job}/pack/line       a line's how much, rate, share and pool
+ *   POST /staff/survey/{job}/pack/match      accept the closest BCIS match on a line
+ *   POST /staff/survey/{job}/pack/evidence   record a price found online for a line (never edited)
+ *   POST /staff/survey/{job}/pack/evidence-withdraw  take one back, with a reason
  *   POST /staff/survey/{job}/pack/revert     our draft back on a line
  *   POST /staff/survey/{job}/pack/remove     take a line out
  *   POST /staff/survey/{job}/pack/restore    put it back
@@ -28,6 +31,7 @@ import type { App } from '../../core/app.ts';
 import type { Actor } from '../../core/index.ts';
 import { h, raw, page, HTML_HEADERS, type Safe } from '../../shared/index.ts';
 import * as P from './survey-pack.ts';
+import { dayWords } from './match-engine.ts';
 import * as L from './pack-legal.ts';
 import * as A from './pack-approve.ts';
 import { sendPanel } from './report-pages.ts';
@@ -84,7 +88,7 @@ export async function handleSurveyPack(
     res.end(versionPage(d, actor, v, kept));
     return 'handled';
   }
-  const m = /^\/staff\/survey\/([A-Za-z0-9-]+)\/pack(\/value|\/extra|\/line|\/revert|\/remove|\/restore|\/add|\/property|\/legal|\/details|\/approve|\/site-plan|\/words|\/works|\/location)?$/.exec(url.pathname);
+  const m = /^\/staff\/survey\/([A-Za-z0-9-]+)\/pack(\/value|\/extra|\/line|\/match|\/evidence-withdraw|\/evidence|\/revert|\/remove|\/restore|\/add|\/property|\/legal|\/details|\/approve|\/site-plan|\/words|\/works|\/location)?$/.exec(url.pathname);
   if (m === null) return 'not-mine';
   const job = m[1] ?? '';
   const act = m[2]?.slice(1);
@@ -134,6 +138,10 @@ export async function handleSurveyPack(
     // The surveyor's own words in chapters 5, 8, 11, 14, 16, 19, 20 and 22 (src/modules/survey/pack-words.ts).
     case 'words': r = savePackWords(deps, actor, job, { field: f.get('field') ?? '', words: f.get('words') ?? '', reason, seq }); break;
     case 'line': r = P.saveLine(deps, actor, job, { line, qty: f.get('qty') ?? '', rate: f.get('rate') ?? '', qpct: f.get('qpct') ?? '', pool: f.get('pool') ?? '', reason, seq, ...src }); break;
+    case 'match': r = P.acceptMatch(deps, actor, job, { line, reason, seq }); break;
+    case 'evidence': r = P.addWebEvidence(deps, actor, job, { line, what: f.get('what') ?? '', price: f.get('price') ?? '', per: f.get('per') ?? '', vat: f.get('vat') ?? '', kind: f.get('kind') ?? '',
+      source_name: f.get('source_name') ?? '', source_url: f.get('source_url') ?? '', seen_on: f.get('seen_on') ?? '', note: f.get('note') ?? '', found_by: f.get('found_by') ?? '', reason, seq }); break;
+    case 'evidence-withdraw': r = P.withdrawWebEvidence(deps, actor, job, { id: f.get('id') ?? '', reason, seq }); break;
     case 'revert': r = P.revertLine(deps, actor, job, { line, reason, seq }); break;
     case 'remove': r = P.setLineRemoved(deps, actor, job, { line, reason, seq }, true); break;
     case 'restore': r = P.setLineRemoved(deps, actor, job, { line, reason, seq }, false); break;
@@ -147,7 +155,9 @@ export async function handleSurveyPack(
   }
   if (!r.ok && r.stale === true) { redirect(res, back('&stale=1')); return 'handled'; }
   if (!r.ok) return d.problem(res, actor, 'Not saved', r.why, act === 'details' ? `${base(job)}?ch=23&details=1#details` : back(line === '' ? '' : `&edit=${encodeURIComponent(line)}#l-${line}`), r.field);
-  redirect(res, back(`&done=saved${line === '' ? '' : `#l-${line}`}`));
+  // A price found online is recorded or taken back inside the line's own editor, so it stays open there.
+  const keep = (act === 'evidence' || act === 'evidence-withdraw') && line !== '' ? `&edit=${encodeURIComponent(line)}` : '';
+  redirect(res, back(`${keep}&done=saved${line === '' ? '' : `#l-${line}`}`));
   return 'handled';
 }
 
@@ -177,7 +187,7 @@ function rateSourceFields(cur: Source | null): Safe {
   const b = cur?.kind === 'SURVEYOR' ? cur.basis ?? null : null;
   const opt = (k: P.RateSourceForm['rate_basis'] & string, w: string) => h`<option value="${k}"${b?.kind === k ? raw(' selected') : raw('')}>${w}</option>`;
   return h`<fieldset class="pk-fields pk-ratesrc"><legend>Where the rate comes from — needed for every rate you type</legend>
-    <label>Source <select class="fi" name="rate_basis"><option value="">Choose</option>${opt('BCIS', 'BCIS')}${opt('QS_SCHEDULE', BASIS_WORDS.QS_SCHEDULE)}${opt('CONTRACTOR_INVOICE', BASIS_WORDS.CONTRACTOR_INVOICE)}${opt('PRICE_BOOK', BASIS_WORDS.PRICE_BOOK)}</select></label>
+    <label>Source <select class="fi" name="rate_basis"><option value="">Choose</option>${opt('BCIS', 'BCIS')}${opt('QS_SCHEDULE', BASIS_WORDS.QS_SCHEDULE)}${opt('CONTRACTOR_INVOICE', BASIS_WORDS.CONTRACTOR_INVOICE)}${opt('PRICE_BOOK', BASIS_WORDS.PRICE_BOOK)}${opt('ESTIMATE', BASIS_WORDS.ESTIMATE)}</select></label>
     <label>Which one <input class="fi" name="rate_ref" maxlength="200" value="${b?.ref ?? ''}" placeholder="BCIS reference, schedule item, invoice number, page"></label>
     <label>Priced at <input class="fi" type="date" name="rate_priced_at" value="${b?.priced_at ?? ''}"></label></fieldset>`;
 }
@@ -850,6 +860,8 @@ function editRow(v: P.PackView, l: P.ViewLine, ch: number): Safe {
       <p class="help">What you type is stamped with your name and kept. Our draft stays in the record beside it.</p>
       <div class="sendrow"><button class="cta" type="submit">Save — every total follows</button><a href="${base(v.job.id)}?ch=10#l-${l.id}">Cancel</a></div>
     </form>
+    ${matchBox(v, l, ch)}
+    ${webBox(v, l, ch)}
     <div class="pk-side-forms">
       <form method="post" action="${base(v.job.id)}/remove" class="inline">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}">
         <label class="vh" for="rm-${l.id}">Why take it out?</label><input id="rm-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" required placeholder="Why take it out? For example: not in this building">
@@ -858,6 +870,62 @@ function editRow(v: P.PackView, l: P.ViewLine, ch: number): Safe {
         <label class="vh" for="rv-${l.id}">Why put our draft back?</label><input id="rv-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" required placeholder="Why put our draft back?">
         <button class="btn-quiet" type="submit">Put our draft back</button></form>`}
     </div></td></tr>`;
+}
+
+const MATCH_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  ITEM: 'A BCIS item price', WEB: 'Prices found online (an estimate)', RELATED_ITEM: 'A nearby BCIS item (an estimate)', ELEMENT: 'A share of a BCIS element (an estimate)',
+  INSIDE: 'Probably counted already', NONE: 'No match in BCIS',
+});
+
+/** The closest BCIS evidence for a line with no rate: what it is, in words, and a button to use it. Never entered unasked. */
+function matchBox(v: P.PackView, l: P.ViewLine, ch: number): Safe {
+  const m = v.matches.find((x) => x.line === l.id);
+  if (m === undefined) return raw('');
+  return h`<div class="pk-match"><h3>Closest match</h3>
+    <p><b>${MATCH_WORDS[m.tier] ?? m.tier}</b>${m.confidence === 'NONE' ? raw('') : h` · ${m.confidence === 'HIGH' ? 'a good match' : m.confidence === 'MEDIUM' ? 'a fair match' : 'a weak match'}`}</p>
+    <p>${m.words}</p>
+    ${m.acceptable ? h`<form method="post" action="${base(v.job.id)}/match" class="inline">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}">
+      <label class="vh" for="mt-${l.id}">Why use it?</label><input id="mt-${l.id}" class="fi pk-why-s" name="reason" maxlength="500" placeholder="Why use it? (optional)">
+      <button class="btn-quiet" type="submit">Use this match</button></form>` : raw('')}</div>`;
+}
+
+
+const WEB_PER_OPTIONS = Object.freeze([['ITEM', 'One item'], ['SYSTEM', 'A whole system'], ['M2', 'A square metre'], ['M', 'A metre'], ['POINT', 'A point']] as const);
+const WEB_VAT_OPTIONS = Object.freeze([['EXCL', 'No, the price is before VAT'], ['INCL', 'Yes, VAT is in the price'], ['UNKNOWN', 'The page does not say']] as const);
+const WEB_KIND_OPTIONS = Object.freeze([['PRODUCT_PRICE', 'A product price (supply only)'], ['COST_GUIDE', 'A cost guide (fitted)'], ['SUPPLIER_QUOTE_PUBLISHED', 'A published supplier price']] as const);
+const WEB_UNIT_WORDS: Readonly<Record<string, string>> = Object.freeze({ ITEM: 'each', SYSTEM: 'for a system', M2: 'a square metre', M: 'a metre', POINT: 'a point' });
+const WEB_VAT_SHORT: Readonly<Record<string, string>> = Object.freeze({ EXCL: 'before VAT', INCL: 'with VAT in it', UNKNOWN: 'VAT not stated, so not used' });
+
+/**
+ * Prices found online for a line, each with its page and day, and a form to record another. A price changes no rate: it
+ * feeds the closest match above, which the surveyor still has to use. A wrong price is withdrawn with a reason, never edited.
+ */
+function webBox(v: P.PackView, l: P.ViewLine, ch: number): Safe {
+  const rows = v.web_evidence.filter((e) => e.line === l.id);
+  const opts = (xs: readonly (readonly [string, string])[]) => xs.map(([val, words]) => h`<option value="${val}">${words}</option>`);
+  return h`<div class="pk-web" id="web-${l.id}"><h3>Prices found online</h3>
+    ${rows.length === 0 ? h`<p class="help">None yet. A price found online becomes the closest match above. It is the price on the day you saw it. The pack brings it back to the purchase date by the BCIS index.</p>`
+      : h`<ul>${rows.map((e) => h`<li><b>${poundsWords(e.price_pence)}</b> ${WEB_UNIT_WORDS[e.per] ?? e.per}, ${WEB_VAT_SHORT[e.vat] ?? e.vat}: ${e.what}.
+        <a href="${e.source_url}" rel="noopener noreferrer" target="_blank">${e.source_name}</a>, seen ${dayWords(e.seen_on)}. Found by ${e.found_by}.${e.note === null ? '' : ` ${e.note}`}
+        ${v.may_edit ? h`<form method="post" action="${base(v.job.id)}/evidence-withdraw" class="inline">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}"><input type="hidden" name="id" value="${e.id}">
+          <label class="vh" for="wd-${e.id}">Why take it back?</label><input id="wd-${e.id}" class="fi pk-why-s" name="reason" maxlength="500" required placeholder="Why take it back?">
+          <button class="btn-quiet pk-danger" type="submit">Take it back</button></form>` : raw('')}</li>`)}</ul>`}
+    ${v.may_edit ? h`<form method="post" action="${base(v.job.id)}/evidence">${hidden(v, ch)}<input type="hidden" name="line" value="${l.id}">
+      <div class="pk-fields">
+        <label>What the price is for <input class="fi" name="what" maxlength="200" required autocomplete="off"></label>
+        <label>Price, £, as the page shows it <input class="fi" name="price" inputmode="decimal" required autocomplete="off"></label>
+        <label>The price is for <select class="fi" name="per">${opts(WEB_PER_OPTIONS)}</select></label>
+        <label>Is VAT in the price? <select class="fi" name="vat">${opts(WEB_VAT_OPTIONS)}</select></label>
+        <label>Kind of price <select class="fi" name="kind">${opts(WEB_KIND_OPTIONS)}</select></label>
+        <label>Who owns the page <input class="fi" name="source_name" maxlength="120" required autocomplete="off"></label>
+        <label>The page’s web address <input class="fi" name="source_url" type="url" maxlength="500" required placeholder="https://" autocomplete="off"></label>
+        <label>Day you saw it <input class="fi" name="seen_on" type="date" required></label>
+        <label>Who found it <input class="fi" name="found_by" maxlength="80" required autocomplete="off"></label>
+        <label>A note, if any <input class="fi" name="note" maxlength="500" autocomplete="off"></label>
+      </div>
+      <label class="pk-why-l">Why is this a fair price for this line? <input class="fi pk-why" name="reason" maxlength="500" required></label>
+      <div class="sendrow"><button class="btn-quiet" type="submit">Record this price</button></div>
+    </form>` : raw('')}</div>`;
 }
 
 function addForm(v: P.PackView, ch: number, open: boolean): Safe {

@@ -190,6 +190,15 @@ function inspectionOf(d: { db: PackDeps['db'] }, job_id: string) {
   };
 }
 
+/** The prices found online for the pack's lines, frozen with the version so the report lists each page and day. */
+function webEvidenceOf(v: PackView): { web_evidence?: { line: string; label: string; what: string; price_pence: number; per: string; vat: string; kind: string;
+  source_name: string; source_url: string; seen_on: string; note: string | null; found_by: string; found_at: string }[] } {
+  if (v.web_evidence.length === 0) return {};
+  const label = new Map(v.lines.map((l) => [l.id, l.label] as const));
+  return { web_evidence: v.web_evidence.map((e) => ({ line: e.line, label: label.get(e.line) ?? e.line, what: e.what, price_pence: e.price_pence, per: e.per, vat: e.vat, kind: e.kind,
+    source_name: e.source_name, source_url: e.source_url, seen_on: e.seen_on, note: e.note, found_by: e.found_by, found_at: e.at })) };
+}
+
 function siteOf(d: { db: PackDeps['db'] }, job_id: string): { site_plan?: SitePlan } {
   const p = sitePlanOf(d.db, job_id);
   return p === null ? {} : { site_plan: p };
@@ -248,6 +257,8 @@ export function snapshotOf(v: PackView, lv: LegalView, a: { version: number; at:
     // The site plan as it stood at approval (src/modules/survey/site-plan.ts), so the report never changes after.
     // Only when there is one: a version approved without a plan keeps the shape every earlier version has.
     ...siteOf(d, v.job.id),
+    // Prices found online, as they stood at approval (Phase 164c). Only where there are some: a version with none keeps its shape.
+    ...webEvidenceOf(v),
     // Chapters 5, 8, 11, 14, 16 to 20 and 22, as they stood at approval (src/modules/survey/pack-sheets.ts).
     chapters: sheetsForVersion(d.db, v),
     legal: {
