@@ -272,9 +272,18 @@ would be too easy to forget a flag. On a live system, nobody should ever set it.
 **The six roles.** Five roles do the work. A sixth can look but not change anything. ADMIN is the main login. There is
 no manager role of its own. There is no tax reviewer role either.
 
+**Admin and super admin.** A super admin is an Admin who can also run the logins. Only a super admin can:
+- add people, change their role, or turn a login off;
+- give someone a new temporary password, or reset their second step;
+- make or change a role;
+- make another Admin or super admin.
+
+An Admin can do everything else in the back office. They see no link to Users and roles. If they type its address, they
+are refused. Keep at least two super admins. Then one lost phone does not lock everybody out.
+
 | Role | Who it is for | What it reaches |
 |---|---|---|
-| **ADMIN** | The top user | Everything in the back office. It is the only role that can add users, change their role or turn them off. It alone changes the admin settings. It alone keeps the compliance registers. It alone switches the reward model, merges a firm and records a finance setting |
+| **ADMIN** | Someone who runs the back office | Everything in the back office, except Users and roles. Only a **super admin** can open that. It alone changes the admin settings. It alone keeps the compliance registers. It alone switches the reward model, merges a firm and records a finance setting |
 | **SALES** | The sales team | Filled assessments, the calendar and engaged clients. Leads, the pipeline and organisations. Sites and claims, with the claim's value. Introducers, but not the money. Tasks. It can **read** the automation rules. It can read email templates and document types. It can also read the reward page and the admin settings. It cannot change any of them. It cannot open Users and roles. It cannot open the compliance registers |
 | **ACCOUNTING** | Our own finance staff | The finance screen. A claim's client, reference and money. A firm's name and money. The reward page (read only) and the dashboard. Nothing else. On the demo, it could not open Users. It could not open Automation. It could not open Templates or Document types. It could not open Admin settings or Compliance either |
 | **SURVEYING** | The surveyor | Their own survey jobs, the ones given to them. A claim or a site, but only through one of those jobs. It is refused every Admin screen |
@@ -295,6 +304,7 @@ He asks: *"Do we need a compliance role separate from Admin?"*
   of them has a login".
 
 Address: /staff/users. The page heading is **Users and roles**. You reach it from Settings, under "Administration".
+Only a super admin can open it.
 
 **Adding a user.** Press **Add a user** at the top. The form opens. Fill it in:
 - "Username — an email address"
@@ -315,6 +325,9 @@ time they sign in, and get new codes. A person who lost their phone should try a
 **Assign**. The page warns you: "Changing a role signs that person out at once. They sign in again with the new role."
 Your own row has no **Change role**. Nor does a login that is turned off.
 
+**Making a super admin.** Choose **Super admin** in the same list. To take it away, choose **ADMIN**, or any other role.
+You cannot take it from yourself. Ask another super admin.
+
 **What the page shows.** Four boxes count the staff, the client logins, the logins turned off, and the staff with no
 working hours. Each row shows the role as a label. It says **Active** in green or **Turned off** in red.
 
@@ -322,9 +335,9 @@ working hours. Each row shows the role as a label. It says **Active** in green o
 do not wait until they next sign in. After that, when they try to sign in, they get the usual "those details did not
 match". There is no button to turn a login back on.
 
-**What an Admin may NOT do.** The page says: "You cannot change someone's name, username or photo. Only they can, from
+**What a super admin may NOT do.** The page says: "You cannot change someone's name, username or photo. Only they can, from
 their own account." Each person changes their own details on their own Settings page. You cannot change your own role.
-You cannot turn off your own login. You cannot turn off the last Admin either. If you could, nobody could ever make a
+You cannot turn off your own login. You cannot turn off the last super admin either. If you could, nobody could ever make a
 new one.
 
 **Too many tries, and you must wait.** The sign-in page says: "After too many tries you must wait a while. If sign-in
@@ -1974,11 +1987,11 @@ Address: /staff/users (the **Settings** tab → **Users**; or **Your account** �
 
 **What it is for.** It gives staff and clients a login. It changes what a person's role lets them do. It switches an account off. In the page's own words: "Here you can add a user, change a role or turn an account off."
 
-**Who can open it.** Admin only. Everyone else gets "not authorised".
+**Who can open it.** A super admin only. Everyone else gets "not authorised", other Admins too.
 
 **How to do the common job**
 1. Open the **Settings** tab, then the **Users** tile.
-2. Press **Add a user**. Fill in "Username — an email address" and "Display name". Choose a "Role". For someone who should only look, pick **READ_ONLY**. They can read the work and change nothing. They never see a value, money, a register or the audit log.
+2. Press **Add a user**. Fill in "Username — an email address" and "Display name". Choose a "Role". For someone who should only look, pick **READ_ONLY**. They can read the work and change nothing. They never see a value, money, a register or the audit log. For someone who should run the logins too, pick **Super admin**. **ADMIN** can do everything else.
 3. Leave "Business — for a CLIENT account only" empty unless the account is a client's.
 4. Press **Create**. The next page shows a **temporary password**, once. Hand it over yourself; nothing is emailed. It works for 7 days.
 5. To change a role, find the person's row and press **Change role**. Choose the role and press **Assign**. All their sessions end at once.
@@ -1986,8 +1999,8 @@ Address: /staff/users (the **Settings** tab → **Users**; or **Your account** �
 
 **What it will refuse, and why**
 - A username that is taken, or does not look like an email address.
-- Changing your own role. You must ask another admin. A demoted admin could not put it back.
-- Disabling your own account. It says "you cannot disable your own account". Disabling the last admin is refused too: create another admin first. Without an admin, nobody can create one.
+- Changing your own role. You must ask another super admin. You could not put it back yourself.
+- Disabling your own account. It says "you cannot disable your own account". Disabling the last super admin is refused too: make another one first. Without one, nobody can add people.
 - Turning a staff account into a client account. A client belongs to one business, and a staff account belongs to none.
 - Editing another person's name, username or photograph. There is no control for it at all. The page says: "You cannot change someone's name, username or photo. Only they can, from their own account."
 

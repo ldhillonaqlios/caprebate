@@ -18,7 +18,7 @@ export function usersGate(actor: Actor): void {
   authorise(actor, 'user.list', { type: 'user', id: actor.id, role: actor.role });
 }
 
-/** The page's gate: Admin's, as the brief set it. */
+/** Settings, Connections, Rules and the addresses we cannot email: every Admin's. Users and roles is the super admin's. */
 export function adminSettingsGate(actor: Actor): void {
-  usersGate(actor);
+  authorise(actor, 'admin_area.enter', { type: 'user', id: actor.id, role: actor.role });
 }

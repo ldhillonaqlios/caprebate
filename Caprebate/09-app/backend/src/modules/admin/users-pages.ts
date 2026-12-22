@@ -6,6 +6,7 @@
 import { APP_ROLES, TEMPORARY_PASSWORD_DAYS, customRoleOf, kpiRow, staffShell, type Actor } from '../../core/index.ts';
 import type { DevOutboxRow } from '../../integrations/index.ts';
 import { h, localStamp, localWhen, page, raw } from '../../shared/index.ts';
+import { SUPER_ADMIN_CHOICE, heldRole } from './settings.ts';
 import type * as S from './settings.ts';
 
 const nav = (actor: Actor) => staffShell(actor);
@@ -54,7 +55,7 @@ export function devOutboxPage(actor: Actor, rows: readonly DevOutboxRow[], limit
     body: h`
       <h1>Emails saved, not sent</h1>
       <p class="help">This website sends no email. Each email it would have sent is kept here, newest first. You see the
-      last ${String(limit)}. Sign-in codes and the links in sign-up and reset emails are here too. Only an Admin can
+      last ${String(limit)}. Sign-in codes and the links in sign-up and reset emails are here too. Only a super admin can
       open this page. The live website does not have it.</p>
       ${rows.length === 0
         ? h`<p class="help" id="dev-outbox-empty">No emails have been saved yet.</p>`
@@ -70,6 +71,7 @@ export function devOutboxPage(actor: Actor, rows: readonly DevOutboxRow[], limit
 
 /** A role as a person reads it: a built-in role's own word, or the name the super admin gave a made one. */
 export function roleName(role: string): string {
+  if (role === SUPER_ADMIN_CHOICE) return 'Super admin';
   return customRoleOf(role)?.name ?? role;
 }
 
@@ -119,7 +121,7 @@ export function usersPage(actor: Actor, rows: readonly S.StaffRow[], error: stri
   made: readonly { key: string; name: string }[] = [], adding = false): string {
   // The roles the super admin made are offered beside the built-in ones, by their own names.
   const staffOnly = made.map((m) => ({ value: m.key, label: m.name }));
-  const all = [...APP_ROLES.map((r) => ({ value: r as string, label: r as string })), ...staffOnly];
+  const all = [{ value: SUPER_ADMIN_CHOICE, label: 'Super admin' }, ...APP_ROLES.map((r) => ({ value: r as string, label: r as string })), ...staffOnly];
   const n = userCounts(rows);
   return page({
     title: 'Users and roles', nav: nav(actor), wide: true,
@@ -136,11 +138,14 @@ export function usersPage(actor: Actor, rows: readonly S.StaffRow[], error: stri
       ])}
       <p class="help"><strong>You cannot change someone's name, username or photo.</strong> Only they can, from their
       own account. Changing a role signs that person out at once. They sign in again with the new role.</p>
+      <p class="help" id="super-admin-help"><strong>Only a super admin can open this page.</strong> An Admin can do everything
+      else in the back office. A super admin can also add people, change roles, reset passwords and turn accounts off,
+      for other super admins too. Keep at least two, so one person’s lost phone does not lock everyone out.</p>
 
       <div class="tablewrap"><table class="stack userlist"><thead><tr><th>Name</th><th>Role</th><th>Hours set</th><th>Photo</th><th>State</th><th></th></tr></thead>
       <tbody>${rows.map((r) => h`<tr>
         <td>${r.user.display_name}<br><span class="help">${r.user.email}</span></td>
-        <td data-label="Role"><span class="badge b-info">${roleName(r.user.role)}</span></td>
+        <td data-label="Role"><span class="badge b-info">${roleName(heldRole(r.user))}</span></td>
         <td data-label="Hours set">${r.working_periods === 0 ? h`<span class="help">none</span>` : r.working_periods}</td>
         <td data-label="Photo">${r.has_photo ? 'yes' : 'no'}</td>
         <td data-label="State">${r.user.disabled ? h`<span class="badge b-late">Turned off</span>` : h`<span class="badge b-ok">Active</span>`}</td>
@@ -154,7 +159,7 @@ export function usersPage(actor: Actor, rows: readonly S.StaffRow[], error: stri
           ${r.user.id === actor.id ? raw('') : h`<details class="formfold rolefold"><summary>Change role</summary>
             <form method="post" action="/staff/users/${r.user.id}/role">
               <label>New role for ${r.user.display_name} <select name="role">${all.map((role) => h`
-                <option value="${role.value}"${role.value === r.user.role ? raw(' selected') : raw('')}>${role.label}</option>`)}</select></label>
+                <option value="${role.value}"${role.value === heldRole(r.user) ? raw(' selected') : raw('')}>${role.label}</option>`)}</select></label>
               <button type="submit">Assign</button></form></details>`}`}</td>
       </tr>`)}</tbody></table></div>
 

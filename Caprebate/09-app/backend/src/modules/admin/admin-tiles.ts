@@ -6,7 +6,7 @@
  * not bloated, so the setup screens moved behind one "Settings" tab: a page of tiles, one per screen.
  *
  * NOTHING HERE DECIDES WHO MAY DO WHAT. Each tile names the gate its screen's store calls first, and is drawn only where
- * that gate admits the login. The page's own gate is `user.list`, Admin's, because the brief made Settings Admin's page;
+ * that gate admits the login. The page's own gate is `admin_area.enter`, Admin's, because the brief made Settings Admin's page;
  * every screen behind a tile still answers its own address, for every login its own gate admits, exactly as before.
  */
 
@@ -34,10 +34,10 @@ export type Tile = {
 export const SETTINGS_TILES: readonly Tile[] = Object.freeze([
   { href: '/staff/users', label: 'Users', does: 'Add a colleague, change their role, or stop their sign-in.', gate: usersGate },
   { href: '/staff/admin-settings', label: 'Switches', does: 'Turn features on or off, and set the numbers the system uses.', gate: assertConfigurationRead },
-  // Every outside service, its key and its switch, on one read-only page; Admin's, as Users is.
-  { href: '/staff/connections', label: 'Connections', does: 'Every outside service: its key, its switch and its last call.', gate: usersGate },
+  // Every outside service, its key and its switch, on one read-only page; Admin's.
+  { href: '/staff/connections', label: 'Connections', does: 'Every outside service: its key, its switch and its last call.', gate: adminSettingsGate },
   // Every rule in force, its version and who approves it; read only, Admin's (Phase 161m).
-  { href: '/staff/rules', label: 'Rules', does: 'Every tax reading and switch: its version and who approves it.', gate: usersGate },
+  { href: '/staff/rules', label: 'Rules', does: 'Every tax reading and switch: its version and who approves it.', gate: adminSettingsGate },
   { href: '/staff/document-types', label: 'Document types', does: 'The kinds of document we ask clients for.', gate: documentTypesGate },
   { href: '/staff/automation', label: 'Automation', does: 'Tasks and reminders that start by themselves when a claim moves.', gate: automationGate },
   { href: '/staff/templates', label: 'Email templates', does: 'The wording of the emails we send to clients.', gate: templatesGate },

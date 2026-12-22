@@ -220,7 +220,7 @@ async function world() {
   const s = await seed(made.app.db, made.app.hasher, made.app.now);
   const db = made.app.db;
   const d = { db, audit: made.app.audit, now: made.app.now, hasher: made.app.hasher, newId: () => randomBytes(8).toString('hex') };
-  const admin = { id: s.users.find((u) => u.role === 'ADMIN')!.id, role: 'ADMIN', business_id: null, disabled: false } as Actor;
+  const admin = { id: s.users.find((u) => u.role === 'ADMIN')!.id, role: 'ADMIN', business_id: null, disabled: false, super_admin: true } as Actor;
   const sales = { id: s.users.find((u) => u.role === 'SALES')!.id, role: 'SALES', business_id: null, disabled: false } as Actor;
   const audit = (kind: string) => db.all<{ object_id: string; outcome: string; detail: string }>('SELECT object_id, outcome, detail FROM audit_log WHERE kind = ? ORDER BY seq', [kind]);
   /** A new staff user holding a made role, signed in over HTTP. */

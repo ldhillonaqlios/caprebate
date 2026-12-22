@@ -128,7 +128,7 @@ export async function seed(db: Db, hasher: PasswordHasher, now: () => string): P
   }
 
   for (const u of USERS) {
-    const created = createUser(db, now, { ...u, password_hash: hash });
+    const created = createUser(db, now, { ...u, super_admin: u.role === 'ADMIN', password_hash: hash });
     out.users.push({ id: created.id, email: created.email, role: created.role });
   }
 

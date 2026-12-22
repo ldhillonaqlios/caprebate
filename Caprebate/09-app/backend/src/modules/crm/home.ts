@@ -287,11 +287,12 @@ export function jobsRow(actor: Actor, app: App): Safe[] {
 
 export function adminRow(actor: Actor, app: App): Safe[] {
   if (actor.role !== 'ADMIN') return [];
-  const staff = S.staffList(app.db, actor);
+  // Phase 165: Users is a super admin's.
+  const staff = S.canAdminister(actor) ? S.staffList(app.db, actor) : null;
   const log = auditLogView({ db: app.db, audit: app.audit, now: app.now }, actor, new URLSearchParams());
   const refusedSignIns = log.lines.filter((l) => l.kind === 'LOGIN_FAILED').length;
   const tiles: HomeTile[] = [
-    { href: '/staff/users', name: 'Users', lines: [plural(staff.length, 'person can sign in', 'people can sign in')] },
+    ...(staff === null ? [] : [{ href: '/staff/users', name: 'Users', lines: [plural(staff.length, 'person can sign in', 'people can sign in')] }]),
     { href: '/staff/admin-settings', name: 'Switches', lines: ['Turn features on or off'] },
     // The outside services on one page.
     { href: '/staff/connections', name: 'Connections', lines: ['Every outside service'] },

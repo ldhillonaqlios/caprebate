@@ -26,6 +26,8 @@ export type Actor = {
   /** Set for CLIENT only: the one business they may reach. */
   readonly business_id: string | null;
   readonly disabled: boolean;
+  /** Phase 165: an Admin who runs accounts and roles. Left out means no: a forgotten mark refuses, never allows. */
+  readonly super_admin?: boolean;
 };
 
 /**
@@ -226,6 +228,9 @@ export type Rule<T extends ObjType> = (actor: Actor, object: Extract<Obj, { type
 
 const always = (): boolean => true;
 
+/** Phase 165: an Admin with the super admin mark. Asked of the actor, whose mark is read from the database on every request. */
+const superAdmin = (a: Actor): boolean => a.super_admin === true;
+
 /** The actor's own business. Only ever true for a CLIENT, who alone has one. */
 const ownBusiness = (a: Actor, o: { business_id: string | null }): boolean =>
   a.business_id !== null && a.business_id === o.business_id;
@@ -410,14 +415,17 @@ export function actionOwner(action: string): string | undefined {
 /* THE CORE'S OWN ACTIONS. Every other action is declared by its module (src/modules/<area>/actions.ts) and put
    in this table when the module loads (registerActions below). */
 const CORE_ACTIONS: RuleTable = {
-  /* --- user administration. ADMIN alone, and that is the whole of it. --- */
-  'user.create': { ADMIN: always },
-  'user.update': { ADMIN: always },
-  'user.disable': { ADMIN: always },
-  'user.assign_role': { ADMIN: always },
-  'user.list': { ADMIN: always },
+  /* --- user administration. A SUPER ADMIN alone (Phase 165): an Admin with the mark on their login. --- */
+  'user.create': { ADMIN: superAdmin },
+  'user.update': { ADMIN: superAdmin },
+  'user.disable': { ADMIN: superAdmin },
+  'user.assign_role': { ADMIN: superAdmin },
+  'user.list': { ADMIN: superAdmin },
   /* Making and changing roles (src/core/custom-roles.ts). The super admin's alone, and never grantable. */
-  'role.manage': { ADMIN: always },
+  'role.manage': { ADMIN: superAdmin },
+  /* PHASE 165: Settings, Connections, Rules and the addresses we cannot email. Every Admin's, as before: until now they
+     asked `user.list`, which is the super admin's alone from this phase. */
+  'admin_area.enter': { ADMIN: always },
 
   /* --- every user may read and edit THEMSELVES, and nobody else. --- */
   'user.read_self': {
@@ -479,7 +487,7 @@ export const REGISTERED_ACTIONS: readonly string[] = REGISTERED;
 
 /** The tests the rules are built from, for the modules' own tables (their actions.ts). */
 export const PREDICATES = Object.freeze({
-  always, ownBusiness, isOwnBusiness, assignedSurveyor, self, ownWorkingTime, throughAssignedJob, ownOrPooledTask,
+  always, superAdmin, ownBusiness, isOwnBusiness, assignedSurveyor, self, ownWorkingTime, throughAssignedJob, ownOrPooledTask,
   ownTaskOnAssignedJob, salesDocument, accountingDocument, surveyorDocument, clientDocument, ownView, clientDeliverable,
 });
 
@@ -542,7 +550,8 @@ export const READ_ONLY_RULES: Readonly<Record<string, ReadOnlyDecision>> = Objec
   'user.disable': NO(WRITES),
   'user.assign_role': NO(WRITES),
   'role.manage': NO(WRITES),
-  'user.list': NO('the staff list is other people\'s accounts; user administration is ADMIN\'s'),
+  'user.list': NO('the staff list is other people\'s accounts; user administration is the super admin\'s'),
+  'admin_area.enter': NO('the setup screens behind Settings are Admin\'s'),
   'user.read_self': YES('its own account, as every login reads', self as Rule<ObjType>),
   'user.change_own_password': YES('its own password only — a login must be able to rotate it; no business record changes', self as Rule<ObjType>),
   'user.change_own_profile': NO(WRITES),
@@ -664,7 +673,7 @@ export const READ_ONLY_RULES: Readonly<Record<string, ReadOnlyDecision>> = Objec
   'saved_view.share': NO(WRITES),
   'configuration.read': YES('the admin settings screen, read'),
   'configuration.write': NO(WRITES),
-  'dev_outbox.read': NO('the saved emails carry sign-in codes and links into other people\'s accounts; Admin\'s alone'),
+  'dev_outbox.read': NO('the saved emails carry sign-in codes and links into other people\'s accounts; the super admin\'s alone'),
   'introducer.merge': NO(WRITES),
   'claim_team.write': NO(WRITES),
   'document_centre.enter': YES('the document centre; every row is still asked of document.read'),

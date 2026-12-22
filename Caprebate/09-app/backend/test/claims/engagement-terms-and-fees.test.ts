@@ -81,7 +81,7 @@ async function boot(): Promise<{ made: Made; password: string; signIn(email: str
 function adminOf(made: Made): Actor {
   const u = made.app.db.get<{ id: string }>("SELECT id FROM users WHERE role = 'ADMIN' LIMIT 1");
   assert.ok(u);
-  return { id: u.id, role: 'ADMIN', business_id: null, disabled: false };
+  return { id: u.id, role: 'ADMIN', business_id: null, disabled: false, super_admin: true };
 }
 
 /* ================================================================== *

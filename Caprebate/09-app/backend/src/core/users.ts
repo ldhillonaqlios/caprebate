@@ -15,6 +15,8 @@ export type User = {
   readonly email: string;
   readonly display_name: string;
   readonly role: AppRole;
+  /** Phase 165: an Admin who may also add people, give roles and make other Admins. Never true for another role. */
+  readonly super_admin: boolean;
   readonly disabled: boolean;
   readonly business_id: string | null;
   readonly created_at: string;
@@ -28,7 +30,7 @@ type UserWithSecret = User & { readonly password_hash: string };
    refuses, and a rule with one blessed exception is a rule people route around. */
 
 type UserRow = {
-  id: string; email: string; display_name: string; role: string;
+  id: string; email: string; display_name: string; role: string; super_admin: number;
   disabled_at: string | null; business_id: string | null; created_at: string;
   password_hash?: string;
 };
@@ -36,7 +38,7 @@ type UserRow = {
 function toUser(r: UserRow): User {
   return {
     id: r.id, email: r.email, display_name: r.display_name,
-    role: r.role as AppRole, disabled: r.disabled_at !== null,
+    role: r.role as AppRole, super_admin: r.super_admin === 1, disabled: r.disabled_at !== null,
     business_id: r.business_id, created_at: r.created_at,
   };
 }
@@ -51,11 +53,11 @@ export function newId(): string {
 
 export function createUser(
   db: Db, now: () => string,
-  u: { email: string; display_name: string; role: AppRole; password_hash: string; business_id?: string | null },
+  u: { email: string; display_name: string; role: AppRole; password_hash: string; business_id?: string | null; super_admin?: boolean },
 ): User {
   const id = newId();
   const t = now();
-  insertUsers(db, [id, u.email, canonicalEmail(u.email), u.display_name, u.role, u.password_hash, t, t, u.business_id ?? null]);
+  insertUsers(db, [id, u.email, canonicalEmail(u.email), u.display_name, u.role, u.password_hash, t, t, u.business_id ?? null, u.super_admin === true ? 1 : 0]);
   const row = getUsersIdEmailById<UserRow>(db, [id]);
   if (row === undefined) throw new Error('user insert did not read back');
   return toUser(row);
@@ -82,8 +84,8 @@ export function setPasswordHash(db: Db, now: () => string, user_id: string, hash
   updateUsersPasswordHashUpdatedAtById(db, [hash, now(), user_id]);
 }
 
-export function assignRole(db: Db, now: () => string, user_id: string, role: AppRole): void {
-  updateUsersRoleUpdatedAtById(db, [role, now(), user_id]);
+export function assignRole(db: Db, now: () => string, user_id: string, role: AppRole, super_admin = false): void {
+  updateUsersRoleUpdatedAtById(db, [role, super_admin ? 1 : 0, now(), user_id]);
 }
 
 /**
@@ -99,7 +101,7 @@ export function disableUser(db: Db, now: () => string, user_id: string): void {
 }
 
 export function toActor(u: User): Actor {
-  return { id: u.id, role: u.role, business_id: u.business_id, disabled: u.disabled };
+  return { id: u.id, role: u.role, business_id: u.business_id, disabled: u.disabled, super_admin: u.super_admin };
 }
 
 /** Tokens are stored hashed, so a database copy does not hand over live sessions. */

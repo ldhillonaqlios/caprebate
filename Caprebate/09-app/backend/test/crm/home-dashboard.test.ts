@@ -40,6 +40,7 @@ before(async () => {
       [`u-dh-${who}`, `dh.${who}@example.invalid`, `dh.${who}@example.invalid`, `Dash ${who}`, role, hash, T, T]);
   }
   // Sales works Thursdays 09:00 to 17:00.
+  db.run("UPDATE users SET super_admin = 1 WHERE id = 'u-dh-admin'"); // Phase 165: the People tools are a super admin's
   db.run('INSERT INTO working_times (id, user_id, weekday, start_min, end_min) VALUES (?, ?, 4, 540, 1020)', [randomUUID(), 'u-dh-sales']);
   db.run('INSERT INTO businesses (id,name,sector,stage,created_at) VALUES (?,?,?,?,?)', ['b-dh-1', 'Dashboard Dental Limited', 'dental', 'ASSESSMENT_SUBMITTED', T]);
   db.run("INSERT INTO contacts (id, business_id, full_name, contact_consent, marketing_optin, created_at, email, phone) VALUES ('c-dh-1', 'b-dh-1', 'Pat Phone', 1, 0, ?, 'pat@dashboard-dental.invented.co.uk', '07700 900456')", [T]);

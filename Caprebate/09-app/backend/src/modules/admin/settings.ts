@@ -45,7 +45,7 @@ import { replaceWorkingTimes, workingTimesFor, WorkingTimeError, WEEKDAY_NAMES, 
 import { photoFor, type PhotoRecord } from '../../core/index.ts';
 import { liftSuppression } from '../../integrations/index.ts';
 import { listEmailSuppressionsAddressAtByStateId } from '../../integrations/index.ts';
-import { getSessionsCountByUserIdRevokedReason, getUsersCountByRoleDisabledAt, getUsersIdByEmailCanonical, getUsersIdByEmailCanonicalId, listUserPhotosUserId, updateUsersDisplayNameUpdatedAtById, updateUsersEmailEmailCanonicalById, updateUsersPasswordTemporaryUntilById } from '../../core/index.ts';
+import { getSessionsCountByUserIdRevokedReason, getUsersCountOtherSuperAdmins, getUsersIdByEmailCanonical, getUsersIdByEmailCanonicalId, listUserPhotosUserId, updateUsersDisplayNameUpdatedAtById, updateUsersEmailEmailCanonicalById, updateUsersPasswordTemporaryUntilById } from '../../core/index.ts';
 import { listWorkingTimesUserIdN } from '../clients/index.ts';
 
 export class SettingsError extends Error {
@@ -255,7 +255,7 @@ export function readWorkingTimes(db: Db, actor: Actor, target_user_id: string): 
 }
 
 /* ------------------------------------------------------------------ *
- * ADMIN ONLY — create, assign a role, disable
+ * SUPER ADMIN ONLY — create, assign a role, disable
  * ------------------------------------------------------------------ */
 
 export type StaffRow = {
@@ -264,14 +264,19 @@ export type StaffRow = {
   readonly has_photo: boolean;
 };
 
-/** Whether to draw the administration link. `can()` decides; the screen asks. */
+/** Whether this login opens Admin's setup screens. */
+export function canOpenAdminArea(actor: Actor): boolean {
+  return can(actor, 'admin_area.enter', { type: 'user', id: actor.id, role: actor.role });
+}
+
+/** Whether to draw the links to Users and roles: a super admin's. `can()` decides; the screen asks. */
 export function canAdminister(actor: Actor): boolean {
   return can(actor, 'user.list', { type: 'user', id: actor.id, role: actor.role });
 }
 
 export function staffList(db: Db, actor: Actor): StaffRow[] {
   // The object is the actor themselves rather than an invented one: `user.list`
-  // is ADMIN-only and unconditional, and handing it a real object keeps the
+  // is the super admin's alone, and handing it a real object keeps the
   // shape of every other call in this file.
   authorise(actor, 'user.list', { type: 'user', id: actor.id, role: actor.role });
   const counts = new Map<string, number>();
@@ -294,6 +299,16 @@ export function staffList(db: Db, actor: Actor): StaffRow[] {
  * not as belt and braces but so the person gets a sentence instead of a
  * constraint name. The database remains the control.
  */
+/**
+ * SUPER ADMIN, AS THE SCREENS OFFER IT (Phase 165). It is not a role in the database: it is the role ADMIN and the mark
+ * `users.super_admin`. Choosing ADMIN is an Admin without the mark, so giving a role always says which of the two is meant.
+ */
+export const SUPER_ADMIN_CHOICE = 'SUPER_ADMIN';
+const roleAndMark = (chosen: string): { role: string; super_admin: boolean } =>
+  (chosen === SUPER_ADMIN_CHOICE ? { role: 'ADMIN', super_admin: true } : { role: chosen, super_admin: false });
+/** What a login holds, in the same words as the choice. */
+export const heldRole = (u: Pick<User, 'role' | 'super_admin'>): string => (u.super_admin ? SUPER_ADMIN_CHOICE : u.role);
+
 export async function createStaffUser(
   d: { db: Db; audit: AuditLog; now: () => string; hash(plain: string): Promise<string> },
   actor: Actor,
@@ -304,10 +319,11 @@ export async function createStaffUser(
   },
 ): Promise<User> {
   authorise(actor, 'user.create', { type: 'user', id: 'new', role: 'SALES' });
+  const { role, super_admin } = roleAndMark(args.role);
 
   // Or a role the super admin made — a staff role, so the account belongs to no business (checked below).
-  const madeRole = isCustomRoleKey(args.role);
-  if (!isAppRole(args.role) && !madeRole) {
+  const madeRole = isCustomRoleKey(role);
+  if (!isAppRole(role) && !madeRole) {
     throw new SettingsError('E_BAD_ROLE', `a role is one of ${APP_ROLES.join(', ')}, or one the super admin made`, 'role');
   }
   if (madeRole && (args.business_id ?? '') !== '') {
@@ -321,10 +337,10 @@ export async function createStaffUser(
   if (name.length < 2 || name.length > 80) {
     throw new SettingsError('E_BAD_NAME', 'a display name is between 2 and 80 characters', 'display_name');
   }
-  if (args.role === 'CLIENT' && (args.business_id ?? '') === '') {
+  if (role === 'CLIENT' && (args.business_id ?? '') === '') {
     throw new SettingsError('E_NO_BUSINESS', 'a client account has to belong to one business', 'business_id');
   }
-  if (args.role !== 'CLIENT' && (args.business_id ?? '') !== '') {
+  if (role !== 'CLIENT' && (args.business_id ?? '') !== '') {
     throw new SettingsError('E_STAFF_BUSINESS', 'a staff account does not belong to a business', 'business_id');
   }
   // THE MINIMUM IS THE HASHER'S, NOT A SECOND OPINION. argon2idHasher refuses
@@ -339,9 +355,9 @@ export async function createStaffUser(
 
   const created = createUser(d.db, d.now, {
     // A made role is held by users.role's own reference to `roles` (migration 046), as assignRole stores one.
-    email, display_name: name, role: args.role as AppRole,
+    email, display_name: name, role: role as AppRole, super_admin,
     password_hash: await d.hash(args.password),
-    business_id: args.role === 'CLIENT' ? (args.business_id ?? null) : null,
+    business_id: role === 'CLIENT' ? (args.business_id ?? null) : null,
   });
   if (args.temporary_until !== undefined) {
     updateUsersPasswordTemporaryUntilById(d.db, [args.temporary_until, created.id]);
@@ -350,7 +366,7 @@ export async function createStaffUser(
     at: d.now(), kind: 'USER_CREATED', outcome: 'ALLOWED',
     actor_id: actor.id, actor_role: actor.role,
     object_type: 'user', object_id: created.id,
-    detail: { role: created.role, ...(args.temporary_until === undefined ? {} : { temporary_until: args.temporary_until }) },
+    detail: { role: heldRole(created), ...(args.temporary_until === undefined ? {} : { temporary_until: args.temporary_until }) },
   });
   return created;
 }
@@ -365,10 +381,11 @@ export async function createStaffUser(
  * a demoted user keeps the permissions they were just relieved of for up to
  * eight hours.
  */
-export function assignRole(d: Deps, actor: Actor, target_id: string, role: string): User {
+export function assignRole(d: Deps, actor: Actor, target_id: string, chosen: string): User {
   const target = findById(d.db, target_id);
   if (target === undefined) throw new SettingsError('E_NO_USER', 'no such user');
   authorise(actor, 'user.assign_role', { type: 'user', id: target.id, role: target.role });
+  const { role, super_admin } = roleAndMark(chosen);
 
   // Or a role the super admin made (src/core/custom-roles.ts) — a staff role, so never on a client account.
   const made = isCustomRoleKey(role);
@@ -386,17 +403,17 @@ export function assignRole(d: Deps, actor: Actor, target_id: string, role: strin
     throw new SettingsError('E_STAFF_BUSINESS',
       'a client account cannot become a staff account while it belongs to a business');
   }
-  if (target.id === actor.id && role !== actor.role) {
+  if (target.id === actor.id && (role !== target.role || super_admin !== target.super_admin)) {
     // NOT A COURTESY. An administrator who demotes themselves cannot restore
     // their own role afterwards, and if they were the only one, nobody can.
-    throw new SettingsError('E_SELF_ROLE', 'you cannot change your own role — ask another administrator');
+    throw new SettingsError('E_SELF_ROLE', 'you cannot change your own role — ask another super admin');
   }
-  storeAssignRole(d.db, d.now, target.id, role as AppRole);
+  storeAssignRole(d.db, d.now, target.id, role as AppRole, super_admin);
   d.audit.append({
     at: d.now(), kind: 'ROLE_ASSIGNED', outcome: 'ALLOWED',
     actor_id: actor.id, actor_role: actor.role,
     object_type: 'user', object_id: target.id,
-    detail: { from: target.role, to: role },
+    detail: { from: heldRole(target), to: chosen },
   });
   revokeAllSessions(d, target.id, 'PRIVILEGE_CHANGE');
   const after = findById(d.db, target.id);
@@ -407,8 +424,8 @@ export function assignRole(d: Deps, actor: Actor, target_id: string, role: strin
 /**
  * Disable a user. THEIR SESSIONS END NOW.
  *
- * The last active administrator cannot be disabled, and that is a real control
- * rather than a nicety: an application with no administrator has no route back
+ * The last active super admin cannot be disabled, and that is a real control
+ * rather than a nicety: an application with no super admin has no route back
  * to having one, because creating a user requires being one.
  */
 export function disableUser(d: Deps, actor: Actor, target_id: string): User {
@@ -419,11 +436,11 @@ export function disableUser(d: Deps, actor: Actor, target_id: string): User {
   if (target.id === actor.id) {
     throw new SettingsError('E_SELF_DISABLE', 'you cannot disable your own account');
   }
-  if (target.role === 'ADMIN') {
-    const others = getUsersCountByRoleDisabledAt<{ n: number }>(d.db, ['ADMIN', target.id]);
+  if (target.super_admin) {
+    const others = getUsersCountOtherSuperAdmins<{ n: number }>(d.db, [target.id]);
     if ((others?.n ?? 0) === 0) {
       throw new SettingsError('E_LAST_ADMIN',
-        'that is the last administrator — create another before disabling this one');
+        'that is the last super admin: make another before turning this one off');
     }
   }
   storeDisable(d.db, d.now, target.id);
@@ -467,7 +484,7 @@ export type StoppedAddress = {
 
 /** Every address nothing more is sent to, newest first. The state is the address's NEWEST row. */
 export function stoppedAddresses(db: Db, actor: Actor): StoppedAddress[] {
-  authorise(actor, 'user.list', { type: 'user', id: actor.id, role: actor.role });
+  authorise(actor, 'admin_area.enter', { type: 'user', id: actor.id, role: actor.role });
   return listEmailSuppressionsAddressAtByStateId<{ address: string; at: string; status: string | null; subject: string | null }>(db, ['BOUNCED']).map((r) => ({ address: r.address, at: r.at, status: r.status ?? 'not recorded', subject: r.subject }));
 }
 
@@ -478,7 +495,7 @@ export function stoppedAddresses(db: Db, actor: Actor): StoppedAddress[] {
 export function liftStoppedAddress(
   d: { db: Db; audit: AuditLog; now: () => string }, actor: Actor, address: string,
 ): { readonly lifted: boolean; readonly address: string } {
-  authorise(actor, 'user.list', { type: 'user', id: actor.id, role: actor.role });
+  authorise(actor, 'admin_area.enter', { type: 'user', id: actor.id, role: actor.role });
   const typed = address.trim();
   const lifted = liftSuppression(d.db, d.now, typed, actor.id);
   d.audit.append({

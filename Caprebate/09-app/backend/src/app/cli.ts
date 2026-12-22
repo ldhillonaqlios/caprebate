@@ -106,7 +106,7 @@ async function main(): Promise<number> {
       const { makeFirstAdmin, FirstAdminError } = await import('../core/index.ts');
       try {
         const r = await makeFirstAdmin(app, { email, display_name: name, again });
-        console.log(`${r.made ? 'Made the Admin login' : 'Gave a new temporary password to'} ${r.user.email} on ${remote ? 'the website\u2019s own database' : DEFAULT_DB}.`);
+        console.log(`${r.made ? 'Made the super admin login' : 'Gave a new temporary password to'} ${r.user.email} on ${remote ? 'the website\u2019s own database' : DEFAULT_DB}.`);
         console.log('\nTemporary password (shown once, here only; it is not kept anywhere you can read it):\n');
         console.log(`    ${r.password}\n`);
         console.log(`It works until ${r.until}. Sign in at the website's /login with it, choose your own password, then set up`);

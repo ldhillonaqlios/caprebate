@@ -47,7 +47,7 @@ import { adminRow, jobsRow, leadsRows, moneyRow, pipelineRow, todayItems, todayR
 import { kpiRow, type Kpi } from '../../core/index.ts';
 import { blocksFor, mayBlockTime } from '../clients/index.ts';
 import { newDot } from './client-layout.ts';
-import { keysView } from '../admin/index.ts';
+import { keysView, settingsModule } from '../admin/index.ts';
 import { repliesStale } from './inbound-email.ts';
 import { listsToImport } from '../admin/index.ts';
 import { storageReason } from '../compliance/index.ts';
@@ -248,20 +248,21 @@ export function staffWorking(app: App, actor: Actor): WorkingRow[] {
     .map((r) => ({ name: r.display_name, role: r.role, now: r.live > 0, first: r.first === null ? null : (r.first < dayStart ? dayStart : r.first), last: r.last }));
 }
 
-/** People who can sign in, and those archived: Admin's tools for each, on the Admin tab. */
+/** People who can sign in, and those archived, on the Admin tab. The tools for each are a super admin's (Phase 165). */
 function peopleCard(app: App, actor: Actor): Safe {
   const people = listSessionsIdDisplayNameByUserIdRole<{ id: string; display_name: string; role: string; disabled_at: string | null; last: string | null }>(app.db);
   const now = app.now();
+  const runs = settingsModule.canAdminister(actor);
   const active = people.filter((p) => p.disabled_at === null);
   const archived = people.filter((p) => p.disabled_at !== null);
   const back = h`<input type="hidden" name="back" value="/staff?view=admin">`;
-  return card('people', 'People', h`<table class="stack dash-table"><thead><tr><th>Who</th><th>Role</th><th>Last signed in</th><th>Do</th></tr></thead><tbody>${
+  return card('people', 'People', h`<table class="stack dash-table"><thead><tr><th>Who</th><th>Role</th><th>Last signed in</th>${runs ? h`<th>Do</th>` : raw('')}</tr></thead><tbody>${
     active.map((p) => h`<tr><td data-label="Who">${p.display_name}</td><td data-label="Role">${p.role.replace(/_/g, ' ').toLowerCase()}</td>
       <td data-label="Last signed in">${p.last === null ? h`<span class="help">Never</span>` : localStamp(p.last, now)}</td>
-      <td data-label="Do"><form method="post" action="/staff/users/${p.id}/temporary-password" class="inline"><button class="linkish" type="submit">Reset password</button></form>${
-        p.id === actor.id ? raw('') : h` · <form method="post" action="/staff/users/${p.id}/disable" class="inline">${back}<button class="linkish" type="submit">Archive</button></form>`}</td></tr>`)}</tbody></table>
-    <p><a class="cta" href="/staff/users?add=1#create-user">Add a person</a> <a href="/staff/users">Roles and second steps</a></p>
-    <p class="help">Reset password makes a temporary one, shown to you once, and signs them out. Archive stops them signing in at once; what they did stays.</p>
+      ${!runs ? raw('') : h`<td data-label="Do"><form method="post" action="/staff/users/${p.id}/temporary-password" class="inline"><button class="linkish" type="submit">Reset password</button></form>${
+        p.id === actor.id ? raw('') : h` · <form method="post" action="/staff/users/${p.id}/disable" class="inline">${back}<button class="linkish" type="submit">Archive</button></form>`}</td>`}</tr>`)}</tbody></table>
+    ${!runs ? h`<p class="help">Only a super admin can add people, change roles, reset passwords or archive somebody.</p>` : h`<p><a class="cta" href="/staff/users?add=1#create-user">Add a person</a> <a href="/staff/users">Roles and second steps</a></p>
+    <p class="help">Reset password makes a temporary one, shown to you once, and signs them out. Archive stops them signing in at once; what they did stays.</p>`}
     ${archived.length === 0 ? raw('') : h`<details><summary>Archived (${String(archived.length)})</summary><ul class="dash-list">${archived.map((p) => h`<li>${p.display_name} <span class="help">· ${p.role.replace(/_/g, ' ').toLowerCase()} · archived ${localStamp(p.disabled_at ?? '', now)}</span></li>`)}</ul></details>`}`);
 }
 
