@@ -14724,6 +14724,7 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - **A real Claude has not connected.** Lakhbir tries it on the test website, which needs his own sign-in.
 - **Before real client data**: a Claude Team account, the data protection officer's approval of this use, and the list of who receives client data brought up to date.
 - **The cookie policy** gained one short-lived cookie (`cb_connect`) and a new version, so it needs the data protection officer's approval again.
+- **`TRACKER.md` is not re-rendered here**, because it would clash with PR 133's. The row is in `TRACKER.csv`; once both are merged, run `node 03-app/caprebate-tracker.cjs render`.
 - Code has changed since the Phase 163 sweep, so 161n2's gate line 11 needs the sweep again.
 
 **Claim cleared** in the commit that carries this record.
