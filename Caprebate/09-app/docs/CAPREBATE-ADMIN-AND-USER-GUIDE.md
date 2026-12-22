@@ -274,7 +274,8 @@ no manager role of its own. There is no tax reviewer role either.
 
 **Admin and super admin.** A super admin is an Admin who can also run the logins. Only a super admin can:
 - add people, change their role, or turn a login off;
-- give someone a new temporary password, or reset their second step;
+- give someone a new password to start with;
+- set up someone's second step again;
 - make or change a role;
 - make another Admin or super admin.
 
@@ -1987,7 +1988,7 @@ Address: /staff/users (the **Settings** tab â†’ **Users**; or **Your account** â
 
 **What it is for.** It gives staff and clients a login. It changes what a person's role lets them do. It switches an account off. In the page's own words: "Here you can add a user, change a role or turn an account off."
 
-**Who can open it.** A super admin only. Everyone else gets "not authorised", other Admins too.
+**Who can open it.** A super admin only. Everyone else gets "not authorised". That means other Admins too.
 
 **How to do the common job**
 1. Open the **Settings** tab, then the **Users** tile.
