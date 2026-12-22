@@ -11,12 +11,21 @@ import type { Actor } from '../../core/index.ts';
 import type { App } from '../../core/index.ts';
 
 export const PROTOCOLS: readonly string[] = ['2025-11-25', '2025-06-18', '2025-03-26'];
-export type ToolContext = { readonly app: App; readonly actor: Actor; readonly display_name: string };
+export type ToolContext = { readonly app: App; readonly origin: string; readonly actor: Actor; readonly display_name: string };
 export type Tool = {
   readonly name: string; readonly title: string; readonly description: string;
   readonly input: { readonly type: 'object'; readonly properties: Readonly<Record<string, unknown>>; readonly required?: readonly string[]; readonly additionalProperties: false };
-  readonly run: (c: ToolContext, args: Readonly<Record<string, unknown>>) => string;
+  readonly run: (c: ToolContext, args: Readonly<Record<string, unknown>>) => Record<string, unknown>;
 };
+
+/**
+ * A LAST NET, after the permissions and the lists of fields. Staff type task titles, and one can say "chase the £42,000
+ * claim". No amount of money leaves here, whoever typed it.
+ */
+export function withoutAmounts(text: string): string {
+  return text.replace(/(?:£|GBP)\s?\d+(?:[,.]\d+)*(?:\s?(?:k|m|bn|thousand|million|billion)\b)?/gi, '[amount not shown]')
+    .replace(/\b\d+(?:[,.]\d+)*\s?(?:k|m|thousand|million)?\s?(?:pounds|GBP)\b/gi, '[amount not shown]');
+}
 
 /** What a person may be told went wrong. Anything else is logged and answered in general words. */
 export class ToolProblem extends Error {}
@@ -64,7 +73,7 @@ export function answer(c: ToolContext, tools: readonly Tool[], message: unknown,
   if (stranger !== undefined) return fail(id, -32602, 'an argument this tool does not take');
   const say = (text: string, isError: boolean): Answer => ok({ content: [{ type: 'text', text }], isError });
   try {
-    const text = tool.run(c, args);
+    const text = withoutAmounts(JSON.stringify(tool.run(c, args)));
     heard({ tool: tool.name, outcome: 'ALLOWED' });
     return say(text, false);
   } catch (e) {

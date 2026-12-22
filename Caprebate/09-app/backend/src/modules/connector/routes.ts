@@ -16,7 +16,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   JSON_HEADERS, PayloadTooLarge, allowConnection, authorise, can, connectorPeople, connectorPerson, cookie, disconnect, findById, form, html, inContext,
   keysForCode, keysForRenewal, mayConnect, nav, openConnections, rateLimit, readBody, redirect, setCookie, setMayConnect, toActor,
-  type ConnectorDeps, type StaffRequest, type WebRequest, type WebResult,
+  type Actor, type ConnectorDeps, type StaffRequest, type WebRequest, type WebResult,
 } from '../../core/index.ts';
 import { ASKED_FIELDS, CLIENT_ID, SCOPE, backTo, readAsked, registration, resourceFile, resourceOf, signInFile } from './claude-sign-in.ts';
 import { answer } from './mcp.ts';
@@ -94,8 +94,8 @@ export async function connectorRoutes(w: WebRequest): Promise<WebResult | undefi
     if (!rateLimit(d.app.deps, `connector:${who.user.id}`, ASKS_PER_WINDOW)) return json(res, 429, { error: 'too many questions; try again in a quarter of an hour' }, { 'retry-after': '900' });
     let message: unknown;
     try { message = await jsonBody(req, 256 * 1024); } catch (e) { if (e instanceof PayloadTooLarge) return json(res, 413, { error: 'too large' }); throw e; }
-    const person = toActor(who.user);
-    const a = answer({ app: d.app, actor: person, display_name: who.user.display_name }, TOOLS, message, (h) => {
+    const person: Actor = { ...toActor(who.user), through_claude: true };
+    const a = answer({ app: d.app, origin, actor: person, display_name: who.user.display_name }, TOOLS, message, (h) => {
       c.audit.append({ at: c.now(), kind: 'CLAUDE_ASKED', outcome: h.outcome, actor_id: person.id, actor_role: person.role,
         object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool } });
     });

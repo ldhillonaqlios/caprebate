@@ -31,7 +31,13 @@ export { addMonths, sweepMessages } from './message-retention.ts';
 export * as tasksModule from './tasks.ts';
 export { mayCreateTask, myWork, nextActionsGate } from './tasks.ts';
 export { clientList, clientListPage } from './client-list.ts';
-export { claimListGate, leadsList } from './claim-lists.ts';
+export { claimListGate, claimsList, leadsList, readParams } from './claim-lists.ts';
+// Phase 166: the search, one client and one claim, as the Claude connector reads them.
+export { search } from './search.ts';
+export { claimView, organisationView } from './crm.ts';
+export { tasksDueByToday } from './tasks.ts';
+export type { TaskView } from './tasks.ts';
+export { calendar } from './assessments-and-calendar.ts';
 export { handleLists } from './claim-lists-pages.ts';
 export { handleClientPage } from './client-page.ts';
 export { handleCrm } from './crm.routes.ts';
