@@ -14706,6 +14706,30 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 167 — a super admin's Claude reads everything (22 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir: "super admin should be able to read everything and write if they wish", then "yes, start the full reading phase for super admins". This phase is the reading. Not on the run sheet beforehand: asked for in chat. Board item 13852603119.
+
+**How it works.**
+- **Two more tools, for a super admin's connection only**: `list_screens` and `open_screen` (`src/modules/connector/screens.ts`). Claude is given the screen as words, drawn by the same code for the same person, so it reads what they read: values, fees, invoices, notes, messages, survey figures, the compliance registers and the audit log.
+- **A fixed list of addresses.** Left out: sign-in codes, saved keys, the original file of a document, exports. A test follows every link in the back office and fails on a screen in neither list.
+- **It cannot write.** While a screen is drawn for Claude the database refuses every statement but the record of who read what (`onlyLooking`, `src/core/db.ts`), and the mailbox is not read. The first design asked the permission table for reads only; it was dropped, because many screens show facts only to a person who may change them, and those facts went missing.
+- **On the connection, not only the login.** `connector_grants.reads_all` (migration 129) is set when a super admin presses Allow on a page that says so. A connection made before keeps the eight look-ups until it is made again. Taking the super admin mark away ends it at once.
+- The audit log names each screen Claude opened, without its search words.
+- Everyone else's connector is unchanged.
+
+**Checks, run on the Mac in a clean checkout.** Back end 4,365 tests: 4,359 pass, 0 fail, 6 skipped (the ones that need the OneDrive folder). Dependency audit, the lints and the type check pass; plain words green. The first full run failed 4 (one hard sentence in the guide, and the order of the route list); both fixed. In the demo a script acted as Claude from Allow to reading Finance, and was refused the keys page. Connect Claude and the Allow page fit at desktop, 375 px and 320 px. No engine change, so the regression totals were not run.
+
+**Not done, and where it went.**
+- **Writing by a super admin's Claude**: the next phase, not started. Offered to Lakhbir: off until each super admin turns it on, each change shown and confirmed first, and three things kept to the website (logins and roles, permanent deletion, sending anything to a client). He has not yet answered on those three.
+- **A real Claude has not connected**, as in Phase 166.
+- **Before real client data**: the data protection officer approves this wider reading (fees, messages, identity checks and the compliance registers would go to Claude), a Claude Team account, and the list of who receives client data brought up to date.
+- Code has changed since the Phase 163 sweep, so 161n2's gate line 11 needs the sweep again.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 166 — the Claude connector, read only (22 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir asked for a Claude connector for staff with a set-up guide, like CPD Validate's ("Plan the connector", then "Build read-only"). A member of staff can now connect their own Claude and ask it to look things up. It can read and nothing else. Not on the run sheet beforehand: asked for in chat. Board item 13852121122. Merge Phase 165 (PR 133) first.

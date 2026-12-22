@@ -29,7 +29,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { AuthError, GENERIC_AUTH_FAILURE, IDLE_CLIENT_MS, IDLE_STAFF_MS, JSON_HEADERS, endedIdle, NotAuthorised, PIECE_BYTES, RECOVERY_CODES_LOW, SESSION_COOKIE_NAME, TEMPORARY_PASSWORD_EXPIRED, authenticate, clientIp, completePasswordReset, cookie, form, html, inContext, logout, nav, navContext, putPiece, readBody, redirect, requestPasswordReset, simple, singleFile, startPieces, sweepPieces, toActor } from '../core/index.ts';
+import { AuthError, GENERIC_AUTH_FAILURE, IDLE_CLIENT_MS, IDLE_STAFF_MS, JSON_HEADERS, endedIdle, NotAuthorised, PIECE_BYTES, RECOVERY_CODES_LOW, SESSION_COOKIE_NAME, TEMPORARY_PASSWORD_EXPIRED, authenticate, clientIp, completePasswordReset, cookie, form, html, inContext, logout, nav, navContext, onlyLooking, putPiece, readBody, redirect, requestPasswordReset, simple, singleFile, startPieces, sweepPieces, toActor } from '../core/index.ts';
 import type { Actor, App, LoginResult, WebDeps, WebRequest, WebResult } from '../core/index.ts';
 import * as SI from '../core/index.ts'; // the sign-in steps (src/core/sign-in.ts), through the core's door
 import { SITE_CSS, CSS_HEADERS, PNG_HEADERS } from '../shared/index.ts';
@@ -294,7 +294,7 @@ export async function handleWeb(d: WebDeps, req: IncomingMessage, res: ServerRes
       : r.state === 'OFF' ? 'reading replies is off' : `read ${String(r.read)}, filed ${String(r.filed)}, to sort ${String(r.queued)}`);
     return 'handled';
   }
-  if ((mine = await connectorRoutes(w)) !== undefined) return mine;
+  if ((mine = await connectorRoutes(w, (who, address) => screenForClaude(w, who, address))) !== undefined) return mine;
   if ((mine = await complianceIdentityHook(w)) !== undefined) return mine;
   if ((mine = await publicSiteEnquiry(w)) !== undefined) return mine;
 
@@ -663,3 +663,18 @@ function loginPage(error: string | undefined, note?: string, why?: string): stri
 }
 
 export { NotAuthorised };
+
+/**
+ * ONE BACK-OFFICE SCREEN, DRAWN FOR A SUPER ADMIN'S CLAUDE (Phase 167). Exactly as the person sees it, only ever a GET, and
+ * inside `onlyLooking`, where the database refuses to change anything (src/core/db.ts).
+ */
+async function screenForClaude(w: WebRequest, who: Actor, address: string): Promise<{ status: number; body: string }> {
+  const { d, req, newId, now } = w;
+  const u = new URL(address, 'http://localhost');
+  const cap = captureResponse();
+  return onlyLooking(() => navContext.run({ db: d.app.db, now, path: u.pathname, ...(d.names === undefined ? {} : { names: d.names }) }, async () => {
+    const seen = await complianceLegalApprovals({ ...w, res: cap.res, url: u, path: u.pathname, method: 'GET', actor: who })
+      ?? await handleStaff({ app: d.app, store: d.store, newId, ...(d.publicOrigin === undefined ? {} : { publicOrigin: d.publicOrigin }), ...(d.signing === undefined ? {} : { signing: d.signing }) }, req, cap.res, u, 'GET', who, form, readBody);
+    return seen === 'handled' ? cap.done : { status: 404, body: '' };
+  }));
+}

@@ -4088,8 +4088,20 @@ does that. It is off for everyone at the start.
 
 It sees only what your own role can see. A surveyor's Claude finds only that surveyor's jobs.
 
-**What it never sees**
-- Claim values, estimates, fees and invoices. This is so even for an Admin.
+**What a super admin's Claude can read**
+A super admin's Claude can read every screen that person can open. That includes:
+- Claim values, estimates, fees and invoices.
+- Notes, messages and emails.
+- Survey figures and reports.
+- The compliance registers, the audit log and the list of users.
+
+It still cannot change, send or delete anything. It cannot open a PDF or a photo a client sent us. It never sees
+passwords, sign-in codes or saved keys. Did you connect before this was added? Press **Disconnect**, then connect again.
+
+Use our company's Claude Team account for this. What Claude reads is sent to that account.
+
+**What it never sees, unless you are a super admin**
+- Claim values, estimates, fees and invoices. This is so for an Admin too, unless they are a super admin.
 - Notes, messages and emails.
 - What is inside a document.
 - The compliance registers, the audit log and logins.
@@ -4110,5 +4122,5 @@ If someone types an amount in the name of a task, Claude sees "[amount not shown
 **Check yourself**
 - *Someone sends me a link that opens the Allow page. What do I do?* Press **Cancel**. Press **Allow** only if you just
   pressed Connect in your own Claude.
-- *Claude says a claim has no value. Is that right?* No. Claude cannot see values. Open the claim in Cap Rebate.
+- *Claude says a claim has no value. Is that right?* No. Claude shows values to a super admin only. Open the claim in Cap Rebate.
 - *Can I ask Claude to move a claim on?* No. It can only read. Do it in Cap Rebate.

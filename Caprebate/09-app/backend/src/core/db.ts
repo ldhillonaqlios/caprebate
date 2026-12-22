@@ -83,6 +83,22 @@ export function droppedConnection(e: unknown): boolean {
  *   - outside a click (start-up, the seed, the timers) nothing is remembered.
  * A second copy of the website writing meanwhile is seen on the next click, as before: one click reads one moment.
  */
+/**
+ * ONLY LOOKING (Phase 167). While a super admin's Claude is shown a screen, this handle refuses every statement that changes
+ * anything, whichever page or rule asked for it. The one thing it may still write is the record of who read what: a line in
+ * the audit log, or in the log of who has seen a survey job's estimate.
+ */
+const LOOKING = new AsyncLocalStorage<true>();
+export const onlyLooking = <T>(work: () => T): T => LOOKING.run(true, work);
+export const isOnlyLooking = (): boolean => LOOKING.getStore() === true;
+export class WriteWhileLooking extends Error {}
+const READING_RECORD = /^\s*INSERT INTO (audit_log|anchor_log)\b/i;
+function mayAsk(sql: string, writing: boolean): void {
+  if (!isOnlyLooking()) return;
+  const reads = /^\s*(SELECT|WITH|PRAGMA)\b/i.test(sql) && !/\b(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i.test(sql);
+  if (writing ? !READING_RECORD.test(sql) : !reads) throw new WriteWhileLooking('a screen being read for Claude tried to change something');
+}
+
 const READS = new AsyncLocalStorage<WeakMap<Db, Map<string, { epoch: number; value: unknown }>>>();
 
 /** Answer `fn` — one request — with a memory of its own reads. Nested calls share the outer one. */
@@ -220,11 +236,13 @@ export class Db {
 
   /** Schema only. Never accepts caller data — migrations and DDL exclusively. */
   execDdl(sql: string): void {
+    mayAsk(sql, true);
     this.#epoch++;
     this.#call(() => this.#db.exec(sql));
   }
 
   run(sql: string, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+    mayAsk(sql, true);
     this.#epoch++;
     const r = this.#call(() => this.#db.prepare(sql).run(...params));
     this.#epoch++;
@@ -247,6 +265,7 @@ export class Db {
   }
 
   get<T extends Row = Row>(sql: string, params: readonly Param[] = []): T | undefined {
+    mayAsk(sql, false);
     return copyRow(this.#memo('get', sql, params, () => {
       const r = this.#call(() => this.#db.prepare(sql).get(...params) as T | undefined);
       return r === undefined || this.engine === 'node:sqlite' ? r : asNodeSqliteRow(r);
@@ -254,6 +273,7 @@ export class Db {
   }
 
   all<T extends Row = Row>(sql: string, params: readonly Param[] = []): T[] {
+    mayAsk(sql, false);
     return this.#memo('all', sql, params, () => {
       const rows = this.#call(() => this.#db.prepare(sql).all(...params) as T[]);
       return this.engine === 'node:sqlite' ? rows : rows.map(asNodeSqliteRow);
