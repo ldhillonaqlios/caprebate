@@ -21,16 +21,16 @@ import { DPO_ROLE, type AppRole } from './roles.ts';
 import { customRoleOf, type BorrowableRole } from './custom-roles.ts';
 
 export type Actor = {
-  readonly id: string;
-  readonly role: AppRole;
-  /** Set for CLIENT only: the one business they may reach. */
-  readonly business_id: string | null;
-  readonly disabled: boolean;
   /**
    * PHASE 166: this person's own Claude is asking, not the person. Everything is then asked twice: of their role, as always,
    * and of the view-only login's table (READ_ONLY_RULES). Both must say yes, so it writes nothing and sees no value.
    */
   readonly through_claude?: true;
+  readonly id: string;
+  readonly role: AppRole;
+  /** Set for CLIENT only: the one business they may reach. */
+  readonly business_id: string | null;
+  readonly disabled: boolean;
 };
 
 /**
