@@ -75,7 +75,7 @@ export const TOOLS: readonly Tool[] = Object.freeze([
     name: 'who_am_i', title: 'Who am I connected as',
     description: 'Which Cap Rebate login this Claude is connected as, and its role. Use it to check the connection works.',
     input: { type: 'object', properties: {}, additionalProperties: false },
-    run: (c) => ({ connected_as: c.display_name, role: c.actor.role, access: 'read only' }),
+    run: (c) => ({ connected_as: c.display_name, role: c.actor.role, access: c.screen === undefined ? 'read only' : 'read only, everything this login can open' }),
   },
   {
     name: 'search', title: 'Search',

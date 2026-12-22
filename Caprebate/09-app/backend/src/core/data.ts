@@ -609,13 +609,13 @@ export function listConnectorPeople<T extends Row = Row>(db: Db, params: readonl
     "FROM users u WHERE u.disabled_at IS NULL AND u.role <> 'CLIENT' ORDER BY u.display_name", params);
 }
 export function insertConnectorGrant(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
-  return db.run('INSERT INTO connector_grants (id, user_id, role, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', params);
+  return db.run('INSERT INTO connector_grants (id, user_id, role, created_at, expires_at, reads_all) VALUES (?, ?, ?, ?, ?, ?)', params);
 }
 export function getConnectorGrantById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
-  return db.get<T>('SELECT id, user_id, role, created_at, expires_at, last_used_at, ended_at FROM connector_grants WHERE id = ?', params);
+  return db.get<T>('SELECT id, user_id, role, created_at, expires_at, last_used_at, ended_at, reads_all FROM connector_grants WHERE id = ?', params);
 }
 export function listConnectorGrantsOpenByUserId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>('SELECT id, created_at, expires_at, last_used_at FROM connector_grants ' +
+  return db.all<T>('SELECT id, created_at, expires_at, last_used_at, reads_all FROM connector_grants ' +
     'WHERE user_id = ? AND ended_at IS NULL AND expires_at > ? ORDER BY created_at DESC', params);
 }
 export function updateConnectorGrantLastUsedById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {

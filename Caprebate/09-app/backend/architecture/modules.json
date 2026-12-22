@@ -1140,6 +1140,10 @@
    "area": "connector",
    "kind": "routes"
   },
+  "src/modules/connector/screens.ts": {
+   "area": "connector",
+   "kind": "logic"
+  },
   "src/modules/connector/tools.ts": {
    "area": "connector",
    "kind": "other"

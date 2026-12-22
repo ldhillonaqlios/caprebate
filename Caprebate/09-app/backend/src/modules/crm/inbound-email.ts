@@ -31,7 +31,7 @@
 import type { App } from '../../core/app.ts';
 import type { Db } from '../../core/index.ts';
 import type { AuditLog } from '../../core/audit.ts';
-import { authorise, can, type Actor } from '../../core/index.ts';
+import { isOnlyLooking, authorise, can, type Actor } from '../../core/index.ts';
 import { NotFoundAsRefusal } from '../../core/index.ts';
 import { localPartsOf, localStamp } from '../../shared/index.ts';
 import type { FsObjectStore } from '../../shared/index.ts';
@@ -486,6 +486,8 @@ export function repliesStale(app: App, nowIso: string = app.now()): string | nul
 }
 
 export async function readRepliesIfDue(app: App, force = false): Promise<ReadResult | null> {
+  // Claude opened the screen, not a person: looking must not read the mailbox or file anything (Phase 167).
+  if (isOnlyLooking()) return null;
   const nowMs = Date.parse(app.now());
   const prev = lastRead.get(app) ?? 0;
   if (!force && nowMs - prev < READ_EVERY_MS) return null;

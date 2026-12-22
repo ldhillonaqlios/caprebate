@@ -34,12 +34,13 @@ export const RENEW_AGAIN_MS = 30 * 1000;
 const LAST_USED_EVERY_MS = 60 * 1000;
 
 export type ConnectorDeps = { readonly db: Db; readonly audit: AuditLog; readonly now: () => string };
-type Grant = { id: string; user_id: string; role: string; created_at: string; expires_at: string; last_used_at: string | null; ended_at: string | null };
+type Grant = { id: string; user_id: string; role: string; created_at: string; expires_at: string; last_used_at: string | null; ended_at: string | null; reads_all: number };
 type Key = { key_hash: string; grant_id: string; kind: 'ACCESS' | 'RENEW'; expires_at: string; used_at: string | null };
 type Code = { code_hash: string; grant_id: string; challenge: string; redirect_uri: string; expires_at: string; used_at: string | null };
 
 export type KeyPair = { readonly access: string; readonly renew: string; readonly access_seconds: number };
-export type ConnectorPerson = { readonly user: User; readonly grant_id: string };
+/** `reads_all`: a super admin, on a connection they allowed for everything they can open (Phase 167). Asked again on every use. */
+export type ConnectorPerson = { readonly user: User; readonly grant_id: string; readonly reads_all: boolean };
 
 const ms = (iso: string): number => Date.parse(iso);
 const later = (d: ConnectorDeps, by: number): string => new Date(ms(d.now()) + by).toISOString();
@@ -80,16 +81,16 @@ export function setMayConnect(d: ConnectorDeps, by: { id: string; role: string }
  * ------------------------------------------------------------------ */
 
 /** The person pressed Allow: a connection, and the single-use code Claude collects its keys with. */
-export function allowConnection(d: ConnectorDeps, user: { id: string; role: string }, challenge: string, redirect_uri: string): string {
+export function allowConnection(d: ConnectorDeps, user: { id: string; role: string; super_admin?: boolean }, challenge: string, redirect_uri: string): string {
   // Tidying: a code or a key past its time is refused already, so its row is only dust.
   deleteConnectorCodesExpired(d.db, [later(d, -CONNECTOR_GRANT_MS)]);
   deleteConnectorKeysExpired(d.db, [later(d, -CONNECTOR_GRANT_MS)]);
   const grant_id = randomUUID();
   const code = newKey();
-  insertConnectorGrant(d.db, [grant_id, user.id, user.role, d.now(), later(d, CONNECTOR_GRANT_MS)]);
+  insertConnectorGrant(d.db, [grant_id, user.id, user.role, d.now(), later(d, CONNECTOR_GRANT_MS), user.super_admin === true ? 1 : 0]);
   insertConnectorCode(d.db, [hashToken(code), grant_id, challenge, redirect_uri, later(d, CONNECTOR_CODE_MS)]);
   d.audit.append({ at: d.now(), kind: 'CLAUDE_CONNECTED', outcome: 'ALLOWED', actor_id: user.id, actor_role: user.role,
-    object_type: 'connector_grant', object_id: grant_id, detail: {} });
+    object_type: 'connector_grant', object_id: grant_id, detail: { reads_all: user.super_admin === true } });
   return code;
 }
 
@@ -163,14 +164,14 @@ export function connectorPerson(d: ConnectorDeps, access: string | undefined): C
   if (s === undefined) return undefined;
   const last = s.grant.last_used_at;
   if (last === null || ms(d.now()) - ms(last) >= LAST_USED_EVERY_MS) updateConnectorGrantLastUsedById(d.db, [d.now(), s.grant.id]);
-  return { user: s.user, grant_id: s.grant.id };
+  return { user: s.user, grant_id: s.grant.id, reads_all: s.grant.reads_all === 1 && s.user.super_admin };
 }
 
 /* ------------------------------------------------------------------ *
  * a person's own connections
  * ------------------------------------------------------------------ */
 
-export type ConnectionLine = { readonly id: string; readonly created_at: string; readonly expires_at: string; readonly last_used_at: string | null };
+export type ConnectionLine = { readonly id: string; readonly created_at: string; readonly expires_at: string; readonly last_used_at: string | null; readonly reads_all: number };
 
 export function openConnections(d: ConnectorDeps, user_id: string): ConnectionLine[] {
   return listConnectorGrantsOpenByUserId<ConnectionLine>(d.db, [user_id, d.now()]);

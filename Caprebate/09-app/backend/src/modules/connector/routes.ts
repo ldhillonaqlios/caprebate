@@ -21,6 +21,7 @@ import {
 import { ASKED_FIELDS, CLIENT_ID, SCOPE, backTo, readAsked, registration, resourceFile, resourceOf, signInFile } from './claude-sign-in.ts';
 import { answer } from './mcp.ts';
 import { CONNECT_PATH, allowPage, connectClaudePage, goBackPage, notConnectedPage } from './pages.ts';
+import { SCREEN_TOOLS, type Screen } from './screens.ts';
 import { TOOLS } from './tools.ts';
 
 /** The most one person's Claude may ask in a quarter of an hour. */
@@ -52,7 +53,8 @@ export function connectReturn(req: IncomingMessage, res: ServerResponse): string
   return `/oauth/authorize?${new URLSearchParams(q).toString()}`;
 }
 
-export async function connectorRoutes(w: WebRequest): Promise<WebResult | undefined> {
+/** `screen` draws one back-office screen as a person (src/app/router.ts); only a super admin's full connection is lent it. */
+export async function connectorRoutes(w: WebRequest, screen: (actor: Actor, address: string) => Promise<Screen>): Promise<WebResult | undefined> {
   const { d, req, res, url, path, method, actor } = w;
   if (!/^\/(mcp|oauth\/|\.well-known\/oauth-)/.test(path)) return undefined;
   const origin = originOf(d.publicOrigin);
@@ -95,9 +97,10 @@ export async function connectorRoutes(w: WebRequest): Promise<WebResult | undefi
     let message: unknown;
     try { message = await jsonBody(req, 256 * 1024); } catch (e) { if (e instanceof PayloadTooLarge) return json(res, 413, { error: 'too large' }); throw e; }
     const person: Actor = { ...toActor(who.user), through_claude: true };
-    const a = answer({ app: d.app, origin, actor: person, display_name: who.user.display_name }, TOOLS, message, (h) => {
+    const a = await answer({ app: d.app, origin, actor: person, display_name: who.user.display_name,
+      ...(who.reads_all ? { screen: (address: string) => screen(toActor(who.user), address) } : {}) }, who.reads_all ? [...TOOLS, ...SCREEN_TOOLS] : TOOLS, message, (h) => {
       c.audit.append({ at: c.now(), kind: 'CLAUDE_ASKED', outcome: h.outcome, actor_id: person.id, actor_role: person.role,
-        object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool } });
+        object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool, ...(h.address === undefined ? {} : { screen: h.address }) } });
     });
     return json(res, a.status, a.body);
   }
@@ -123,7 +126,7 @@ export async function connectorRoutes(w: WebRequest): Promise<WebResult | undefi
     if (!mayConnect(c, actor.id)) return say(403, 'Claude is not switched on for your login. Ask the person who runs your logins to switch it on, then press Connect in Claude again.');
     if (asking) {
       const fields = ASKED_FIELDS.flatMap((k) => (q.has(k) ? [[k, q.get(k) ?? ''] as const] : []));
-      html(res, 200, allowPage(nav(actor), findById(c.db, actor.id)?.display_name ?? '', fields, new URL(r.asked.redirect_uri).hostname));
+      html(res, 200, allowPage(nav(actor), findById(c.db, actor.id)?.display_name ?? '', fields, new URL(r.asked.redirect_uri).hostname, actor.super_admin === true));
       return 'handled';
     }
     const yes = q.get('answer') === 'allow';
@@ -146,7 +149,7 @@ export async function connectClaudeRoutes(w: StaffRequest): Promise<WebResult | 
 
   if (path === '/staff/connect-claude' && method === 'GET') {
     html(res, 200, connectClaudePage(header(actor), {
-      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), mine: openConnections(c, actor.id),
+      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), everything: actor.super_admin === true, mine: openConnections(c, actor.id),
       people: runsLogins ? connectorPeople(c) : null, done: url.searchParams.get('done'),
     }));
     return 'handled';

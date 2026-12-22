@@ -6,13 +6,16 @@ import { h, page, raw, ukDate, type Safe } from '../../shared/index.ts';
 export const CONNECT_PATH = '/staff/connect-claude';
 
 /** "Allow Claude to look things up for you?" The hidden fields are the request, read again when the button is pressed. */
-export function allowPage(nav: Safe, display_name: string, fields: readonly (readonly [string, string])[], returnsTo: string): string {
+export function allowPage(nav: Safe, display_name: string, fields: readonly (readonly [string, string])[], returnsTo: string, everything = false): string {
   return page({
     title: 'Connect Claude', nav,
     body: h`<h1>Let Claude look things up for you?</h1>
       <p>You are signed in as <strong>${display_name}</strong>.</p>
-      <p><strong>Claude can</strong> look up what your role can see.</p>
-      <p><strong>Claude cannot</strong> change, send or delete anything. It never sees claim values, estimates, fees, notes or messages.</p>
+      ${everything ? h`<p><strong>Claude can</strong> read everything you can open as a super admin. That includes claim values, fees, invoices, notes, client messages, the compliance registers and the audit log.</p>
+      <p><strong>Claude cannot</strong> change, send or delete anything. It never sees passwords, sign-in codes or saved keys.</p>
+      <p>What Claude reads is sent to your Claude account. For real client work, use our company's Claude Team account only.</p>`
+      : h`<p><strong>Claude can</strong> look up what your role can see.</p>
+      <p><strong>Claude cannot</strong> change, send or delete anything. It never sees claim values, estimates, fees, notes or messages.</p>`}
       <p>Press Allow only if you have just pressed Connect in your own Claude. If someone sent you a link to this page, press Cancel.</p>
       <p class="help">You will go back to ${returnsTo}. This lasts 90 days. You can end it at any time on your Connect Claude page.</p>
       <form method="post" action="/oauth/consent">
@@ -35,7 +38,7 @@ export function goBackPage(nav: Safe, to: string, connected: boolean): string {
 }
 
 export type ConnectView = {
-  readonly address: string; readonly allowed: boolean; readonly mine: readonly ConnectionLine[];
+  readonly address: string; readonly allowed: boolean; /** A super admin, whose Claude reads every screen. */ readonly everything: boolean; readonly mine: readonly ConnectionLine[];
   /** Everybody, for the person who runs the logins; null for anyone else. */
   readonly people: readonly PersonLine[] | null; readonly done: string | null;
 };
@@ -43,7 +46,7 @@ export type ConnectView = {
 const DONE: Readonly<Record<string, string>> = { ended: 'Claude is disconnected.', on: 'They can now connect Claude.', off: 'They can no longer connect Claude. Any connection they had has ended.' };
 
 /** The steps, in the order a person meets them. The guide's training section says the same; change both together. */
-function setUp(address: string): Safe {
+function setUp(address: string, everything: boolean): Safe {
   return h`<h2>1. Check your Claude account</h2>
       <p>For real client work, use our company's Claude Team account, not a personal one.</p>
       <p>Trying it with a personal account? Use invented records only. First open Claude's settings, then Privacy, and switch off the setting that lets your chats improve its models.</p>
@@ -63,6 +66,12 @@ function setUp(address: string): Safe {
         <li>Look up a client by name. What are we still waiting for from them?</li>
         <li>Which calls are booked this week?</li>
       </ul>
+      ${everything ? h`<p>As a super admin you can also ask:</p>
+      <ul>
+        <li>Which invoices are not paid yet?</li>
+        <li>What is this claim worth, and what is our fee?</li>
+        <li>Sum up the notes and messages for this client.</li>
+      </ul>` : raw('')}
       <p class="help">Claude can make mistakes. Open the record in Cap Rebate before you act on an answer. Every look-up is kept in the audit log.</p>`;
 }
 
@@ -72,11 +81,12 @@ export function connectClaudePage(nav: Safe, v: ConnectView): string {
     title: 'Connect Claude', nav, wide: true,
     body: h`<div class="pagehead"><div><h1>Connect Claude</h1>
         <p class="lede">Let your own Claude look things up in Cap Rebate. It can read. It cannot change anything.</p></div></div>
+      ${v.everything ? h`<p class="help">You are a super admin, so your Claude can read everything you can open. That includes values, fees, notes and messages. Did you connect before this was added? Press Disconnect below, then connect again.</p>` : raw('')}
       ${done === undefined ? raw('') : h`<p class="ok">${done}</p>`}
-      ${v.allowed ? h`${setUp(v.address)}
+      ${v.allowed ? h`${setUp(v.address, v.everything)}
         <h2>Your connections</h2>
-        ${v.mine.length === 0 ? h`<p>Claude is not connected to your login.</p>` : h`<table class="stack"><thead><tr><th>Connected</th><th>Last used</th><th>Ends</th><th></th></tr></thead><tbody>
-          ${v.mine.map((c) => h`<tr><td data-label="Connected">${ukDate(c.created_at)}</td><td data-label="Last used">${c.last_used_at === null ? 'Not yet' : ukDate(c.last_used_at)}</td>
+        ${v.mine.length === 0 ? h`<p>Claude is not connected to your login.</p>` : h`<table class="stack"><thead><tr><th>Connected</th><th>Claude can read</th><th>Last used</th><th>Ends</th><th></th></tr></thead><tbody>
+          ${v.mine.map((c) => h`<tr><td data-label="Connected">${ukDate(c.created_at)}</td><td data-label="Claude can read">${c.reads_all === 1 ? 'Everything you can' : 'The basics'}</td><td data-label="Last used">${c.last_used_at === null ? 'Not yet' : ukDate(c.last_used_at)}</td>
             <td data-label="Ends">${ukDate(c.expires_at)}</td><td><form method="post" action="${CONNECT_PATH}/disconnect"><input type="hidden" name="connection" value="${c.id}"><button class="linkish" type="submit">Disconnect</button></form></td></tr>`)}
           </tbody></table>`}`
         : h`<p>Claude is not switched on for your login. ${v.people === null ? 'Ask the person who runs your logins to switch it on.' : 'You can switch it on below.'}</p>`}
