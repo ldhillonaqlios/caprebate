@@ -167,12 +167,14 @@ test('a login, a client message and a deletion wait for the person, and make_cha
 
   // A company we may write to: its form opens on email.
   let c = ''; let write: Listed | undefined;
+  // One with nobody to email opens on the team instead, and ids are random, so the first is not always the right one.
   for (const x of db().all<{ b: string }>('SELECT DISTINCT business_id AS b FROM claims')) {
-    write = await find(`/staff/clients/${x.b}`, (f) => f.heading === 'Send a message', 'Send a message');
-    c = x.b;
-    if (write.buttons.includes('Send to their portal')) break;
+    const f = await find(`/staff/clients/${x.b}`, (l) => l.heading === 'Send a message', 'Send a message');
+    if (!f.buttons.includes('Send to their portal')) continue;
+    const opens = await ask('prepare_change', { address: `/staff/clients/${x.b}`, form: f.form, values: { body: 'Hello' }, button: 'Send to their portal' });
+    if (/"via" as "email"/.test(opens.text)) { write = f; c = x.b; break; }
   }
-  assert.ok(write !== undefined);
+  assert.ok(write !== undefined, 'a company the form opens on email for');
   assert.match(write.who_saves, /Only the person/);
   // The way it is sent and the button must agree, and the page shows only what that way uses.
   const say = (values: Record<string, unknown>, button?: string): Promise<Said> => ask('prepare_change', { address: `/staff/clients/${c}`, form: write.form, values, ...(button === undefined ? {} : { button }) });

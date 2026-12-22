@@ -107,7 +107,7 @@ function readForm(html: string, page: string, open: string, inner: string, at: n
     const tag = m[1] === undefined ? m[0] : `<${m[1]}${m[2] ?? ''}>`;
     return { tag, kind: m[1]?.toLowerCase() ?? (get(tag, 'type') ?? 'text').toLowerCase(), name: get(tag, 'name') ?? '', at: m.index, inner: m[3] ?? '' };
   }).filter((c) => c.name !== '' && !has(c.tag, 'disabled'));
-  const byWay = new RegExp(`<select\\b[^>]*\\sid="${SEND_BY}"`).test(clean);
+  const byWay = controls.some((c) => c.kind === 'select' && get(c.tag, 'id') === SEND_BY);
   const only = (tag: string, at: number): { only?: readonly string[] } => {
     if (!byWay) return {};
     const ways = (cls: string): readonly string[] | null => { const w = /\bonly(?:-btn)?\b.*\bfor-([a-z]+)/.exec(cls)?.[1]; return w === undefined ? null : w === 'msg' ? MESSAGES : [w]; };

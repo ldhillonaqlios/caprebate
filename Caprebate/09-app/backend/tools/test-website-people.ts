@@ -22,6 +22,8 @@
  *   node tools/test-website-people.ts --rebuild --yes
  *       a test database left PART BUILT (only one whose seed did not finish) is emptied and built again the same way.
  *
+ * TO LEAVE IT EMPTY INSTEAD, with no invented records: tools/empty-test-website.ts (Phase 169).
+ *
  * HOW IT IS BUILT AGAIN (16 Nov 2026): on this computer, then copied there (rebuild and copyDatabase below). Running the
  * migrations on Turso failed at 049, one of the eight that rebuild a table: Turso did not hold "foreign keys off".
  *
@@ -150,7 +152,7 @@ export async function run(argv: readonly string[], env: Readonly<Record<string, 
     counts: Object.fromEntries(counts.map((c) => [c.what, c.n])) }));
 }
 
-type Deps = { blobClient?: (auth: { token?: string }) => Promise<{ list?: (p: string, c?: string) => Promise<{ objects: { pathname: string }[]; cursor: string | null }>; remove(p: string): Promise<void> }> };
+export type Deps = { blobClient?: (auth: { token?: string }) => Promise<{ list?: (p: string, c?: string) => Promise<{ objects: { pathname: string }[]; cursor: string | null }>; remove(p: string): Promise<void> }> };
 type Rebuilt = { files: string; copied: CopyResult };
 
 function finish(lines: string[], counts: Count[] | null, r: Rebuilt): { lines: string[]; code: number } {
@@ -158,6 +160,24 @@ function finish(lines: string[], counts: Count[] | null, r: Rebuilt): { lines: s
     `${counts === null ? 'Rebuilt' : 'Deleted'}: the test database was emptied and built again from the invented seed (its logins locked): ${r.copied.tables} tables, ${r.copied.rows} rows, ${r.copied.indexes} indexes and ${r.copied.triggers} triggers, checked against the copy built on this computer.`,
     `  ${r.files}.`, `  Written to the new audit log as TEST_DATABASE_CLEARED${counts === null ? '' : ', with the counts above'}.`,
     '  Next: make your own Admin login (node src/app/cli.ts first-admin ...), then one login per tester.'], code: 0 };
+}
+
+/** Every uploaded file in the document store, deleted, when its token is set for this run. */
+export async function clearFiles(env: Readonly<Record<string, string | undefined>>, deps: Deps): Promise<{ deleted: number | null; words: string }> {
+  const token = (env['CAPREBATE_BLOB_TOKEN'] ?? '').trim() || (env['BLOB_READ_WRITE_TOKEN'] ?? '').trim();
+  if (token === '') return { deleted: null, words: 'the document store was not touched (no CAPREBATE_BLOB_TOKEN or BLOB_READ_WRITE_TOKEN for this run): its files are still there' };
+  const { SHARED_PREFIX, vercelBlobClient } = await import('../src/shared/index.ts');
+  const client = await (deps.blobClient ?? vercelBlobClient)({ token });
+  if (client.list === undefined) return { deleted: null, words: 'the document store cannot list its files, so none were deleted' };
+  let deleted = 0;
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await client.list(SHARED_PREFIX, cursor);
+    for (const o of page.objects) { await client.remove(o.pathname); deleted++; }
+    if (page.cursor === null) break;
+    cursor = page.cursor;
+  }
+  return { deleted, words: `${deleted} uploaded file${deleted === 1 ? '' : 's'} deleted from the document store` };
 }
 
 /**
@@ -175,28 +195,13 @@ async function rebuild(at: Lasting, api: { seedOnce(made: unknown, seed: unknown
   const { Db: DbClass } = await import('../src/core/db.ts');
   const local = join(mkdtempSync(join(tmpdir(), 'cb-rebuild-')), 'test.db');
   const made = await createApp(local, { documentRoot: mkdtempSync(join(tmpdir(), 'cb-clear-')) });
-  let files = 'the document store was not touched (no CAPREBATE_BLOB_TOKEN or BLOB_READ_WRITE_TOKEN for this run): its files are still there';
+  let files = '';
   try {
     const s = await api.seedOnce(made, seed);
     const locked = api.lockSeedLogins(made.app.db, made.app.now);
-    let filesDeleted: number | null = null;
-    const token = (env['CAPREBATE_BLOB_TOKEN'] ?? '').trim() || (env['BLOB_READ_WRITE_TOKEN'] ?? '').trim();
-    if (token !== '') {
-      const { SHARED_PREFIX, vercelBlobClient } = await import('../src/shared/index.ts');
-      const client = await (deps.blobClient ?? vercelBlobClient)({ token });
-      if (client.list === undefined) files = 'the document store cannot list its files, so none were deleted';
-      else {
-        filesDeleted = 0;
-        let cursor: string | undefined;
-        for (;;) {
-          const page = await client.list(SHARED_PREFIX, cursor);
-          for (const o of page.objects) { await client.remove(o.pathname); filesDeleted++; }
-          if (page.cursor === null) break;
-          cursor = page.cursor;
-        }
-        files = `${filesDeleted} uploaded file${filesDeleted === 1 ? '' : 's'} deleted from the document store`;
-      }
-    }
+    const cleared = await clearFiles(env, deps);
+    files = cleared.words;
+    const filesDeleted = cleared.deleted;
     made.app.audit.append({ at: made.app.now(), kind: 'TEST_DATABASE_CLEARED', outcome: 'ALLOWED', actor_id: null, actor_role: null,
       object_type: 'database', object_id: 'test-website',
       detail: { why: detail.why, counts: detail.counts, files_deleted: filesDeleted, seeded_again: s.complete, invented_logins_locked: locked } });

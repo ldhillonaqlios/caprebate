@@ -37,7 +37,7 @@ it through a port the higher one fills, and each module declares its own permiss
 | `test/` | the tests, in the same folders as `src/` and named by feature; shared helpers at the top; `fixtures/` holds their files |
 | `migrations/` | the database changes, in order (never edited once applied) |
 | `architecture/` | the module map, the table owners and the boundary check's baseline, read by `tools/boundaries.cjs`; and the rules lock, `rules-lock.json` (Phase 161m) |
-| `tools/` | the checks (`npm run check`), the demo server and helper scripts |
+| `tools/` | the checks (`npm run check`), the demo server and helper scripts. `tools/empty-test-website.ts` lists, then empties, the test website's database and leaves it empty, keeping the real logins and settings and a copy on this computer that `--put-back` restores; `tools/test-website-people.ts --delete` empties it and puts the invented records back |
 | `copies/` | copies of files from outside the app it needs to run (kept equal by `tools/app-copies.cjs`) |
 | `docs/` | the changelog of notes that were in the code, and the old and new test names |
 
