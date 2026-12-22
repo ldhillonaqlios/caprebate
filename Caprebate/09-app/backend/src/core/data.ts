@@ -221,7 +221,7 @@ export function listSessionsDisplayNameRoleByUserIdLastSeenAt<T extends Row = Ro
     "FROM users u WHERE u.disabled_at IS NULL AND u.role <> 'CLIENT' ORDER BY u.display_name", params);
 }
 export function listSessionsIdDisplayNameByUserIdRole<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>("SELECT u.id, u.display_name, u.role, u.disabled_at, (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last FROM users u WHERE u.role <> 'CLIENT' ORDER BY u.display_name", params);
+  return db.all<T>("SELECT u.id, u.display_name, u.role, u.super_admin, u.disabled_at, (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last FROM users u WHERE u.role <> 'CLIENT' ORDER BY u.display_name", params);
 }
 export function updateSessionsLastSeenAtById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', params);
@@ -387,8 +387,8 @@ export function getUsersCountByIdBusinessId<T extends Row = Row>(db: Db, params:
 export function getUsersCountByRole<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
   return db.get<T>('SELECT COUNT(*) AS n FROM users WHERE role = ?', params);
 }
-export function getUsersCountByRoleDisabledAt<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
-  return db.get<T>('SELECT COUNT(*) AS n FROM users WHERE role = ? AND disabled_at IS NULL AND id <> ?', params);
+export function getUsersCountOtherSuperAdmins<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT COUNT(*) AS n FROM users WHERE super_admin = 1 AND disabled_at IS NULL AND id <> ?', params);
 }
 export function getUsersDisplayNameById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
   return db.get<T>('SELECT display_name FROM users WHERE id = ?', params);
@@ -422,11 +422,11 @@ export function getUsersIdByIdRole2<T extends Row = Row>(db: Db, params: readonl
   return db.get<T>("SELECT id FROM users WHERE id = ? AND role = 'SURVEYING' AND disabled_at IS NULL", params);
 }
 export function getUsersIdEmailByEmailCanonical<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
-  return db.get<T>('SELECT id, email, display_name, role, disabled_at, business_id, created_at, password_hash ' +
+  return db.get<T>('SELECT id, email, display_name, role, super_admin, disabled_at, business_id, created_at, password_hash ' +
     'FROM users WHERE email_canonical = ?', params);
 }
 export function getUsersIdEmailById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
-  return db.get<T>('SELECT id, email, display_name, role, disabled_at, business_id, created_at FROM users WHERE id = ?', params);
+  return db.get<T>('SELECT id, email, display_name, role, super_admin, disabled_at, business_id, created_at FROM users WHERE id = ?', params);
 }
 export function getUsersIdEmailByIdDisabledAt<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
   return db.get<T>("SELECT id, email FROM users WHERE id = ? AND disabled_at IS NULL AND role IN ('ADMIN','SALES')", params);
@@ -456,12 +456,12 @@ export function getUsersWelcomeDismissedAtById<T extends Row = Row>(db: Db, para
   return db.get<T>('SELECT welcome_dismissed_at FROM users WHERE id = ?', params);
 }
 export function insertUsers(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
-  return db.run('INSERT INTO users (id, email, email_canonical, display_name, role, password_hash, disabled_at, created_at, updated_at, business_id) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)', params);
+  return db.run('INSERT INTO users (id, email, email_canonical, display_name, role, password_hash, disabled_at, created_at, updated_at, business_id, super_admin) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)', params);
 }
 // Phase 161n1a: every Admin login that can sign in (makeFirstAdmin, src/core/sign-in.ts).
 export function listUsersIdEmailCanonicalByRoleAdminOpen<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>("SELECT id, email_canonical FROM users WHERE role = 'ADMIN' AND disabled_at IS NULL", params);
+  return db.all<T>("SELECT id, email_canonical, super_admin FROM users WHERE role = 'ADMIN' AND disabled_at IS NULL", params);
 }
 export function listUsersIdByRole<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
   return db.all<T>('SELECT id FROM users WHERE role = ?', params);
@@ -482,7 +482,7 @@ export function listUsersIdDisplayNameByRoleEmailCanonical<T extends Row = Row>(
   return db.all<T>("SELECT id, display_name FROM users WHERE role = 'CLIENT' AND (lower(display_name) LIKE ? ESCAPE '\\' OR email_canonical LIKE ? ESCAPE '\\') LIMIT 100", params);
 }
 export function listUsersIdEmail<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>('SELECT id, email, display_name, role, disabled_at, business_id, created_at ' +
+  return db.all<T>('SELECT id, email, display_name, role, super_admin, disabled_at, business_id, created_at ' +
     'FROM users ORDER BY created_at ASC', params);
 }
 export function listUsersIdEmailByBusinessIdRole<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
@@ -549,7 +549,7 @@ export function updateUsersPasswordTemporaryUntilById2(db: Db, params: readonly 
   return db.run('UPDATE users SET password_temporary_until = NULL WHERE id = ?', params);
 }
 export function updateUsersRoleUpdatedAtById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
-  return db.run('UPDATE users SET role = ?, updated_at = ? WHERE id = ?', params);
+  return db.run('UPDATE users SET role = ?, super_admin = ?, updated_at = ? WHERE id = ?', params);
 }
 export function updateUsersWelcomeDismissedAtByIdWelcomeDismissedAt(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('UPDATE users SET welcome_dismissed_at = ? WHERE id = ? AND welcome_dismissed_at IS NULL', params);

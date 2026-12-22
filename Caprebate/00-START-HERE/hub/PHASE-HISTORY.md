@@ -14771,3 +14771,27 @@ NOTHING LEFT  beyond those lines. 4B: no "Ready - Claude can build" row; no orph
 ```
 
 **Claim cleared** in the commit that carries this record.
+
+---
+
+## Phase 165 — a super admin level above Admin (22 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir wants to give other people back-end access and asked for a super admin level like CPD Validate's ("Build super admin"). Every Admin could add or remove other admins. Now only a super admin can add people, change roles, reset passwords and second steps, turn logins off, or make roles. An Admin keeps everything else in the back office. Not on the run sheet beforehand: asked for in chat. Board item 13851867100.
+
+**How it works.**
+- **A mark, not a new role.** `users.super_admin` (migration 127) on an Admin login, so every existing Admin rule stands unchanged. "Super admin" is a choice in the role list on Users and roles.
+- **Nobody is locked out.** When the migration runs, every Admin who can sign in becomes a super admin. Lakhbir then changes to Admin anyone who should not be one.
+- **The last one is protected**, by the page and by the database. Invented `@example.invalid` logins are exempt, because the test website turns its own off at start-up.
+- **Settings, Connections, Rules and the stopped addresses** stay open to every Admin through a new action, `admin_area.enter`; they used to ask the same question as the user list. The saved emails page of the demo and test website is a super admin's, because it holds other people's sign-in codes.
+- **`first-admin`** makes a super admin, and gives the mark back if none is left.
+- Changing somebody's level signs them out at once and is in the audit log.
+
+**Checks, run on the Mac in a clean checkout.** Back end 4,335 tests: 4,329 pass, 0 fail, 6 skipped (the ones that need the OneDrive folder). Dependency audit, the six lints and the type check pass; plain words green. The first clean run failed 6 (three sentences too hard to read, and a test fixture that did not name the new column); all fixed. Looked at in the demo: Users and roles as a super admin at desktop and 375 px, with no overflow; Home and the refusal page as an ordinary Admin at desktop. No engine change, so the regression totals were not run.
+
+**Not done, and where it went.**
+- The Claude connector for staff and its set-up guide: not asked for yet; offered to Lakhbir.
+- Nobody signed in to the test website. After the merge Lakhbir checks Users and roles there.
+- `backend/test/core/zz-negative-161n1b.test.ts` is an uncommitted file from an earlier phase in the OneDrive copy, with failing tests. Left alone; Lakhbir told.
+- Code has changed since the Phase 163 sweep, so 161n2's gate line 11 needs the sweep again.
+
+**Claim cleared** in the commit that carries this record.

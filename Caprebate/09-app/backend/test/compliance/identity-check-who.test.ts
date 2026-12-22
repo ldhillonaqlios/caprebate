@@ -52,7 +52,7 @@ async function world(claimant_type: string | null = 'COMPANY') {
   app.secrets = secretsFromValues(KEYS);
   const biz = s.businesses[0]!.id; // Aldergate: an engagement, and no signature yet
   app.db.run('UPDATE businesses SET claimant_type = ?, company_number = ? WHERE id = ?', [claimant_type, '09999161', biz]);
-  const admin = { id: s.users.find((u) => u.role === 'ADMIN')!.id, role: 'ADMIN', business_id: null, disabled: false } as Actor;
+  const admin = { id: s.users.find((u) => u.role === 'ADMIN')!.id, role: 'ADMIN', business_id: null, disabled: false, super_admin: true } as Actor;
   /** A contact of the client we can reach, INVENTED, with the assessment's role code or none. */
   const person = (full_name: string, job_role: string | null = null): string => {
     const id = newId();

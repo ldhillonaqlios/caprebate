@@ -278,7 +278,7 @@ export async function handleStaff(
     const help = staffHelp(url.searchParams.get('screen') ?? 'B0');
     // The welcome card lives here now, on Help's own landing section, until the person hides it.
     const welcome = (url.searchParams.get('screen') ?? 'B0') === 'B0' && welcomeShown(db, actor)
-      ? welcomeCard(WELCOME_JOBS[actor.role], '/staff/welcome/dismiss') : raw('');
+      ? welcomeCard(WELCOME_JOBS[actor.role].filter((j) => j.href !== '/staff/users' || S.canAdminister(actor)), '/staff/welcome/dismiss') : raw('');
     html(res, 200, page({ title: help.title, nav: nav(actor), wide: true, body: h`${welcome}${help.body}` })); return 'handled';
   }
 
@@ -1150,7 +1150,7 @@ function settingsPage(
     ? listOutboxCreatedAtToEmailByOutboxId<{ created_at: string; to_email: string; subject: string; kind: string; sent_at: string | null;
       business_id: string | null; bounce_kind: string | null; bounce_status: string | null }>(d.app.db)
     : [];
-  const stopped = inBackOffice && S.canAdminister(actor) ? S.stoppedAddresses(d.app.db, actor).length : 0;
+  const stopped = inBackOffice && S.canOpenAdminArea(actor) ? S.stoppedAddresses(d.app.db, actor).length : 0;
   return page({
     title: 'Your account', nav: inBackOffice ? nav(actor) : portalShell(actor),
     body: h`
@@ -1233,8 +1233,8 @@ function settingsPage(
         <button class="cta" type="submit">Save the week</button>
       </form>
 
-      ${S.canAdminister(actor) ? h`<h2>Administration</h2>
-        <p><a class="cta" href="/staff/users">Users and roles</a></p>
+      ${S.canOpenAdminArea(actor) ? h`<h2>Administration</h2>
+        ${S.canAdminister(actor) ? h`<p><a class="cta" href="/staff/users">Users and roles</a></p>` : raw('')}
         <p><a class="cta" href="/staff/email-addresses">Addresses we cannot email</a>${stopped === 0
           ? raw('') : h` — ${stopped} stopped`}</p>` : raw('')}
 

@@ -5,7 +5,7 @@
  */
 import { PREDICATES, registerActions, type ObjType, type Rule } from '../../core/index.ts';
 
-const { always, ownView } = PREDICATES;
+const { always, ownView, superAdmin } = PREDICATES;
 
 export const ADMIN_ACTIONS = registerActions('admin', {
   'email_template.read': { ADMIN: always, SALES: always },
@@ -30,7 +30,7 @@ export const ADMIN_ACTIONS = registerActions('admin', {
    */
   'configuration.read': { ADMIN: always, SALES: always },
   'configuration.write': { ADMIN: always },
-  /* PHASE 161n1a (L-06): the emails saved on the demo and the test website, sign-in codes and links included. Admin
-     alone: it holds what would let a person into another's account. Never on the live website (src/app/server.ts). */
-  'dev_outbox.read': { ADMIN: always },
+  /* PHASE 161n1a (L-06): the emails saved on the demo and the test website, sign-in codes and links included. A super
+     admin alone since Phase 165 (an Admin could read a super admin's sign-in code and reset link here): it holds what would let a person into another's account. Never on the live website (src/app/server.ts). */
+  'dev_outbox.read': { ADMIN: superAdmin },
 });

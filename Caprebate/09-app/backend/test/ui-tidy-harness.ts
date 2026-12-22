@@ -57,10 +57,10 @@ export async function startHarness(name: string): Promise<Harness> {
     post: (who, path, fields) => send(who, path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(fields).toString() }),
     actor: (who) => {
-      const u = made.app.db.get<{ id: string; role: Actor['role']; business_id: string | null }>(
-        'SELECT id, role, business_id FROM users WHERE email = ?', [`${who}@example.invalid`]);
+      const u = made.app.db.get<{ id: string; role: Actor['role']; business_id: string | null; super_admin: number }>(
+        'SELECT id, role, business_id, super_admin FROM users WHERE email = ?', [`${who}@example.invalid`]);
       assert.ok(u !== undefined, who);
-      return { id: u.id, role: u.role, business_id: u.business_id, disabled: false };
+      return { id: u.id, role: u.role, business_id: u.business_id, disabled: false, super_admin: u.super_admin === 1 };
     },
     close: () => made.close(),
   };

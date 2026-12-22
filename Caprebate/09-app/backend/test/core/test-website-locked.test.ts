@@ -153,6 +153,7 @@ describe('161n1a · 2 · the first Admin login, from the command line', () => {
       const r = await makeFirstAdmin(made.app, { email: 'owner@caprebate-invented.co.uk', display_name: 'An Invented Owner' });
       assert.equal(r.made, true);
       assert.equal(r.user.role, 'ADMIN');
+      assert.equal(r.user.super_admin, true, 'the first login could add nobody');
       const row = made.app.db.get<{ password_hash: string; password_temporary_until: string | null }>('SELECT password_hash, password_temporary_until FROM users WHERE id = ?', [r.user.id]);
       assert.equal(row?.password_temporary_until, r.until);
       assert.ok(!String(row?.password_hash).includes(r.password));

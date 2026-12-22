@@ -53,7 +53,9 @@ export const CUSTOM_ROLE_PREFIX = 'ROLE_';
 /** Hard limit 2. Accounts and roles are the super admin's alone. */
 export const NEVER_GRANTED: readonly string[] = Object.freeze([
   'user.create', 'user.update', 'user.disable', 'user.assign_role', 'user.list', 'role.manage',
-  // PHASE 161n1a (L-06): the saved emails carry sign-in codes and links into other people's accounts. Admin's alone.
+  // Phase 165: the setup screens behind Settings stay Admin's own, as they were while they asked `user.list`.
+  'admin_area.enter',
+  // PHASE 161n1a (L-06): the saved emails carry sign-in codes and links into other people's accounts.
   'dev_outbox.read',
 ]);
 
@@ -74,7 +76,7 @@ export function customRoleKey(name: string): string {
   return CUSTOM_ROLE_PREFIX + name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-const BUILT_IN_NAMES = ['ADMIN', 'SALES', 'ACCOUNTING', 'SURVEYING', 'CLIENT', 'READ_ONLY', 'DPO'];
+const BUILT_IN_NAMES = ['SUPER_ADMIN', 'ADMIN', 'SALES', 'ACCOUNTING', 'SURVEYING', 'CLIENT', 'READ_ONLY', 'DPO'];
 
 /**
  * Why this role may not be saved, as one plain sentence — or null when it may. `holds(action, role)` says whether the

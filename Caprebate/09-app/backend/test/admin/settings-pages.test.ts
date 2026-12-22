@@ -55,7 +55,7 @@ describe('UI tidy phase 15: Users and roles', () => {
     for (const r of S.staffList(H.made.app.db, admin)) {
       const row = new RegExp(`<tr>\\s*<td>${r.user.display_name}<br><span class="help">${r.user.email}</span></td>[\\s\\S]*?</tr>`).exec(body)?.[0] ?? '';
       assert.ok(row !== '', r.user.email);
-      assert.match(row, new RegExp(`<td data-label="Role"><span class="badge b-info">${r.user.role}</span></td>`));
+      assert.match(row, new RegExp(`<td data-label="Role"><span class="badge b-info">${r.user.super_admin ? 'Super admin' : r.user.role}</span></td>`));
       assert.match(row, r.user.disabled ? /<span class="badge b-late">Turned off<\/span>/ : /<span class="badge b-ok">Active<\/span>/);
       const fold = /<details class="formfold rolefold"><summary>Change role<\/summary>\s*<form method="post" action="\/staff\/users\/([^"]+)\/role">[\s\S]*?<select name="role">([\s\S]*?)<\/select>/.exec(row);
       assert.equal(fold !== null, !r.user.disabled && r.user.id !== admin.id, r.user.email);

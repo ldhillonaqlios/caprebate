@@ -45,7 +45,8 @@ export async function testApp(hasher?: PasswordHasher): Promise<App> {
 }
 
 export function actor(role: AppRole, id = `u-${role}`, business_id: string | null = null): Actor {
-  return { id, role, business_id: role === 'CLIENT' ? business_id : null, disabled: false };
+  // Phase 165: 'ADMIN' here is the super admin, as the seeded Admin is. An Admin without the mark is spelt out by its test.
+  return { id, role, business_id: role === 'CLIENT' ? business_id : null, disabled: false, super_admin: role === 'ADMIN' };
 }
 
 /** Walks any value and yields every string and number in it, at any depth. */

@@ -32,7 +32,7 @@ export async function adminSettingsTiles(w: StaffRequest): Promise<WebResult | u
 }
 
 /**
- * PHASE 161n1a (L-06): the emails saved, not sent (Admin), ONLY where the website was started with devOutbox (the demo
+ * PHASE 161n1a (L-06): the emails saved, not sent (a super admin), ONLY where the website was started with devOutbox (the demo
  * and the test website). Anywhere else the address is not ours, so it answers as any unknown address does.
  */
 export async function adminDevOutbox(w: StaffRequest): Promise<WebResult | undefined> {
@@ -70,7 +70,7 @@ export async function adminPeopleAndKeys(w: StaffRequest): Promise<WebResult | u
   const roles = await handleRoleEditor({ app: d.app, nav, problem }, req, res, url, method, actor, form);
   if (roles === 'handled') return 'handled';
 
-  /* ------------------------------------------------ ADMIN ONLY · users */
+  /* ------------------------------------------------ SUPER ADMIN ONLY · users (Phase 165) */
   if (path === '/staff/users' && method === 'GET') {
     html(res, 200, usersPage(actor, S.staffList(db, actor), undefined, madeRoleChoices(d.app, actor), url.searchParams.get('add') === '1')); return 'handled';
   }
@@ -96,7 +96,7 @@ export async function adminPeopleAndKeys(w: StaffRequest): Promise<WebResult | u
       if (e instanceof S.SettingsError) return problem(res, actor, 'Not created', e.message, '/staff/users', e.field);
       throw e;
     }
-    html(res, 200, temporaryPasswordPage(actor, created.display_name, created.email, roleName(created.role), password, until, true)); return 'handled';
+    html(res, 200, temporaryPasswordPage(actor, created.display_name, created.email, roleName(S.heldRole(created)), password, until, true)); return 'handled';
   }
 
   /* The super user gives somebody a new temporary password (a forgotten one, or none to hand), or clears
@@ -104,7 +104,7 @@ export async function adminPeopleAndKeys(w: StaffRequest): Promise<WebResult | u
   const tempMatch = /^\/staff\/users\/([A-Za-z0-9-]+)\/temporary-password$/.exec(path);
   if (tempMatch && method === 'POST') {
     const r = await issueTemporaryPassword(d.app, actor, tempMatch[1] ?? '');
-    html(res, 200, temporaryPasswordPage(actor, r.user.display_name, r.user.email, roleName(r.user.role), r.password, r.until, false)); return 'handled';
+    html(res, 200, temporaryPasswordPage(actor, r.user.display_name, r.user.email, roleName(S.heldRole(r.user)), r.password, r.until, false)); return 'handled';
   }
   const mfaMatch = /^\/staff\/users\/([A-Za-z0-9-]+)\/reset-two-factor$/.exec(path);
   if (mfaMatch && method === 'POST') {

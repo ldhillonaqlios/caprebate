@@ -93,6 +93,8 @@ async function boot(): Promise<{
        `${role} Person`, role, hash, T, T, role === 'CLIENT' ? BIZ : null],
     );
   }
+  // Phase 165: users and roles are the super admin's. An Admin without the mark is in super-admin.test.ts.
+  made.app.db.run("UPDATE users SET super_admin = 1 WHERE id = 'u-ADMIN'");
 
   async function signIn(role: AppRole): Promise<{ client: Client; id: string }> {
     const c = client();
