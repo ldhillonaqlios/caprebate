@@ -14706,6 +14706,28 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 169 — a clear-out that leaves the test website empty (22 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir: "are you able to remove all fake data which is in cap rebate", then, asked what for, "A clean test site". Not on the run sheet beforehand: asked for in chat. Board item 13852955122.
+
+**How it works** (`Caprebate/09-app/backend/tools/empty-test-website.ts`, run on Lakhbir's Mac with the test project's Turso settings).
+- **It lists first**: what goes, by kind; any company without an invented address, by name; and which logins stay.
+- **`--empty --yes`** copies the whole database to a file on that computer (readable by its owner only) and checks the copy, builds an empty one there, then empties the test database and puts that one in. Everything that can fail for its own reason happens before anything is removed. **`--put-back <file> --yes`** restores the copy.
+- **Stays**: staff logins at a real address, with their passwords and authenticator apps; settings, lists, roles, templates, automation rules, saved keys, legal approvals and imported register files. **Goes**: every other record, clients' logins, the old audit log, Claude connections and profile photos.
+- **It stays empty** because one locked login stays, `u-demo-readonly`, renamed "Test website marker (cannot sign in)". A deploy seeds only a database without it, and the live website refuses a database with it.
+- Uploaded files go only if the document store's token is given for the run, and are not in the copy.
+
+**Checks, run on the Mac in a clean checkout.** `npm run check` in full, exit 0: the dependency audit, every lint, the type check, and 4,379 tests: 4,373 pass, 0 fail, 6 skipped (the ones that need the OneDrive folder). The tests empty a local copy, start the website on it as a deploy does, sign in, and open every back-office screen they can reach; then put the copy back and compare every table. No screen changed and no engine change, so no screenshots and no regression totals.
+
+**Correction to Phase 168.** Its record says the lints passed. They had, but before its last edit: one line in `src/modules/connector/forms.ts` then failed the SQL lint (it only looked like built SQL), and that reached `main`. Rewritten here; it does the same thing.
+
+**Not done, and where it went.**
+- **The test website has not been emptied by this phase.** Lakhbir runs the command, reads the lists and types EMPTY. It has been run only on local files, not yet on Turso, though its copying step is the one Phase 161n1a used there.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 168 — a super admin's Claude can make changes (22 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir: "super admin should be able to read everything and write if they wish". Asked whether logins, permanent deletion and sending to clients should stay on the website only, the answer was "No, allow them", then "Merged, start writing". Not on the run sheet beforehand: asked for in chat. Board item 13852854873.
