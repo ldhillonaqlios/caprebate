@@ -14721,6 +14721,8 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 
 **Correction to Phase 168.** Its record says the lints passed. They had, but before its last edit: one line in `src/modules/connector/forms.ts` then failed the SQL lint (it only looked like built SQL), and that reached `main`. Rewritten here; it does the same thing.
 
+**After the pull request opened**, GitHub's run failed one test from Phase 168 (`test/connector/claude-changes.test.ts`). The test took companies in a random order and assumed the first could be emailed; it failed about one run in six. It now picks one that can. Run 24 times since, 0 fail. Only the test changed.
+
 **Not done, and where it went.**
 - **The test website has not been emptied by this phase.** Lakhbir runs the command, reads the lists and types EMPTY. It has been run only on local files, not yet on Turso, though its copying step is the one Phase 161n1a used there.
 
