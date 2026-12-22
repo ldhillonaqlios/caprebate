@@ -70,12 +70,12 @@ export const opensForClaude = (path: string): boolean => OPENS.some((r) => r.tes
 export const PART = 30_000;
 
 const NAMED: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', pound: '£', middot: '·', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', hellip: '…', times: '×' };
-const plain = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) => {
+export const plain = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, e: string) => {
   if (!e.startsWith('#')) return NAMED[e.toLowerCase()] ?? all;
   const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
   return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
 });
-const attr = (tag: string, name: string): string | null => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1] ?? null;
+export const attr = (tag: string, name: string): string | null => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(tag)?.[1] ?? null;
 
 /**
  * A page as words: its main part, with each link's address kept so the next screen can be opened. What a form's boxes hold
@@ -128,7 +128,7 @@ export const SCREEN_TOOLS: readonly Tool[] = Object.freeze([
   {
     name: 'open_screen', title: 'Open a screen',
     description: 'Reads any back-office screen as words: claim values, estimates, fees, invoices, notes, messages, survey figures, compliance registers and the audit log. '
-      + 'Links are shown with their address in brackets, to open next. For one client or claim, open the address search gives. It only reads. A long screen comes in parts.',
+      + 'Links are shown with their address in brackets, to open next. For one client or claim, open the address search gives. It changes nothing. A long screen comes in parts.',
     input: { type: 'object', properties: {
       address: { type: 'string', maxLength: 400, description: 'An address like /staff/finance' },
       part: { type: 'integer', minimum: 1, description: 'Which part of a long screen. The first if left out.' },

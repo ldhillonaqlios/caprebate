@@ -14706,6 +14706,31 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 168 — a super admin's Claude can make changes (22 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir: "super admin should be able to read everything and write if they wish". Asked whether logins, permanent deletion and sending to clients should stay on the website only, the answer was "No, allow them", then "Merged, start writing". Not on the run sheet beforehand: asked for in chat. Board item 13852854873.
+
+**How it works.**
+- **Off until switched on.** Each super admin switches changes on for their own connection, on Connect Claude (`connector_grants.writes`, migration 130). Everyone else's connector is unchanged.
+- **The website's own forms.** `list_forms`, `prepare_change` and `make_change` (`src/modules/connector/forms.ts`, `changes.ts`). Claude fills in a form that is on the screen, and it goes through the same code as the person's own click, so every check and refusal is the website's. A hidden field is never Claude's to set.
+- **Who presses the button.** Tasks, time blocks, leads, notes, and the details of a claim or property: a yes in the chat. **Everything else, a form nobody has thought about yet included, waits for the person on a Confirm page.** Claude's key opens no page. Never through Claude: sign-offs, survey work, legal approvals, saved keys, the person's own sign-in, file uploads.
+- **An automation rule can contact a client.** While an active rule asks a client for a document when a lead is made, an owner changes or a task is done, task, lead and claim-detail changes need Confirm too.
+- **A temporary password** is shown on the person's own page and is never in an answer to Claude.
+- A prepared change waits half an hour, 20 at most, works once, and its row is deleted afterwards because it holds what was typed. If the form has changed since, nothing is saved.
+- The audit log has the change, and marks every line it caused as through Claude.
+
+**Checks, run on the Mac in a clean checkout.** Back end 4,375 tests: 4,369 pass, 0 fail, 6 skipped (the ones that need the OneDrive folder). Dependency audit, the lints and the type check pass; plain words green. An earlier run was stopped part way after it showed failures (a guide sentence too hard, the stylesheet's recorded fingerprint, a test's own set-up); all fixed, and the whole suite run again. In the demo a script acted as Claude: refused while off, a task saved, a login and a portal message confirmed on the page. That showed a message going by email under a button saying "Send to their portal": the button and the way of sending must now agree. Connect Claude and the Confirm page fit at desktop, 375 px and 320 px. No engine change, so the regression totals were not run.
+
+**Not done, and where it went.**
+- **The yes in the chat is Claude's word.** Cap Rebate cannot see the chat. That is why only changes inside the team are saved that way.
+- **A real Claude has not connected**, as in Phases 166 and 167.
+- **Before real client data**: the data protection officer approves writing as well as reading, a Claude Team account, the cookie policy, and the list of who receives client data brought up to date.
+- Code has changed since the Phase 163 sweep, so 161n2's gate line 11 needs the sweep again.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 167 — a super admin's Claude reads everything (22 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir: "super admin should be able to read everything and write if they wish", then "yes, start the full reading phase for super admins". This phase is the reading. Not on the run sheet beforehand: asked for in chat. Board item 13852603119.

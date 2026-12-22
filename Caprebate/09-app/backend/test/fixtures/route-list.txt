@@ -260,6 +260,7 @@ GET = /staff/email-addresses
 POST = /staff/email-addresses/lift
 GET = /staff/connect-claude
 POST = /staff/connect-claude/disconnect
+POST = /staff/connect-claude/writes
 POST = /staff/connect-claude/people
 --
 GET = /staff/clients

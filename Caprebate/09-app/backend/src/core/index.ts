@@ -24,7 +24,7 @@ export { getAuditLogCountByObjectIds, listAuditLogLines, listAuditLogLinesByObje
 export { listAuditLogAtDetailActorIdByInvoiceUpdatedObjectIds, namesByIds, peopleByIds } from './data.ts';
 export { Db, migrate, pendingMigrations, withReadMemo } from './db.ts';
 export { clientHelp, staffHelp } from './help.ts';
-export { JSON_HEADERS, PayloadTooLarge, bindResponse, clientIp, clockOf, cookie, form, html, inContext, nav, readBody, redirect, setCookie, simple } from './http.ts';
+export { JSON_HEADERS, PayloadTooLarge, bindResponse, clientIp, clockOf, cookie, form, html, inContext, keepBody, nav, readBody, redirect, setCookie, simple } from './http.ts';
 export { STAGE_GROUPS, groupBand, groupBar, kpiRow, lateBadge, noDateBadge, nobodyBadge, siteOf, stageBadge, stageGroupOf, stageLabel } from './look.ts';
 export { WriteWhileLooking, isOnlyLooking, onlyLooking } from './db.ts';
 export { nameSwitches, navContext, setSubMenu } from './nav-context.ts';
@@ -73,3 +73,7 @@ export { CORE_RULES, rulesThroughCore } from './logic/rules.ts';
 // Phase 166: the Claude connector's keys (src/core/connector-keys.ts).
 export { allowConnection, connectorPeople, connectorPerson, disconnect, keysForCode, keysForRenewal, mayConnect, openConnections, setMayConnect } from './connector-keys.ts';
 export type { ConnectionLine, ConnectorDeps, PersonLine } from './connector-keys.ts';
+// Phase 168: the changes a super admin's Claude has prepared (src/core/connector-changes.ts).
+export { changesToConfirm, clearOldChanges, keepChange, setConnectionWrites, takeChange, waitingChange } from './connector-changes.ts';
+export type { Change, ChangeLine, WaitingChange } from './connector-changes.ts';
+export { throughClaude } from './audit.ts';

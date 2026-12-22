@@ -55,6 +55,7 @@
   "compliance_links": "compliance",
   "compliance_ref_series": "compliance",
   "compliance_settings": "compliance",
+  "connector_changes": "core",
   "connector_codes": "core",
   "connector_grants": "core",
   "connector_keys": "core",

@@ -22,6 +22,7 @@
  * callers that it is safe to pass anything.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { Db } from './db.ts';
 import { carriesSecret } from './secrets.ts';
@@ -33,6 +34,10 @@ import { getAuditLogSeqHash, insertAuditLog, listAuditLog } from './data.ts';
  * the core, so the audit log loads no business module.
  */
 export const GENESIS = '0'.repeat(64);
+
+/** While a change prepared by a person's Claude is being made, every line written here says so (Phase 168). */
+const VIA_CLAUDE = new AsyncLocalStorage<true>();
+export const throughClaude = <T>(work: () => T): T => VIA_CLAUDE.run(true, work);
 
 export type AuditKind =
   | 'LOGIN_SUCCEEDED' | 'LOGIN_FAILED' | 'LOGOUT'
@@ -46,6 +51,9 @@ export type AuditKind =
   /* PHASE 166, the Claude connector (src/core/connector-keys.ts): switched on or off for a person; connected; ended (and
      why); and every lookup, by the tool's own name, never what was asked or answered. */
   | 'CLAUDE_ALLOWED' | 'CLAUDE_NOT_ALLOWED' | 'CLAUDE_CONNECTED' | 'CLAUDE_DISCONNECTED' | 'CLAUDE_ASKED'
+  /* PHASE 168: changes switched on or off for a connection; one made (from the chat, or confirmed on our page) or cancelled:
+     the screen and the form's address, never what was typed. */
+  | 'CLAUDE_CHANGES_ON' | 'CLAUDE_CHANGES_OFF' | 'CLAUDE_CHANGE_MADE' | 'CLAUDE_CHANGE_CANCELLED'
   /* Recovery codes made (a count and why, never a code), and one used (how many are left, never the code). */
   | 'RECOVERY_CODES_MADE' | 'RECOVERY_CODE_USED'
   | 'RATE_LIMITED'
@@ -578,7 +586,7 @@ export class AuditLog {
     outcome: Outcome;
     detail?: Record<string, unknown>;
   }): AuditEntry {
-    const detail = e.detail ?? {};
+    const detail = VIA_CLAUDE.getStore() === true ? { ...e.detail, through_claude: true } : e.detail ?? {};
     screenDetail(detail);
 
     /* TWO COPIES ON ONE DATABASE. The test website's copies share one lasting database

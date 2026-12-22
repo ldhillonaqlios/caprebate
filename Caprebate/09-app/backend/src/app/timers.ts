@@ -26,7 +26,7 @@
  * A LOG LINE EACH RUN: "timer <job>: ..." with the same counts, so the function log shows every run and what it did.
  */
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { AuditLog, getAuditLogCountByKindObjectIdSince, getTimerRunsFirst, getTimerRunsLastGoodByJob, insertTimerRuns, sweepPieces } from '../core/index.ts';
+import { AuditLog, clearOldChanges, getAuditLogCountByKindObjectIdSince, getTimerRunsFirst, getTimerRunsLastGoodByJob, insertTimerRuns, sweepPieces } from '../core/index.ts';
 import { runNightlyBackup } from '../integrations/index.ts';
 import type { App, SecretStore } from '../core/index.ts';
 import type { FsObjectStore } from '../shared/index.ts';
@@ -224,6 +224,8 @@ async function runSteps(d: { app: App; store: FsObjectStore }, job: TimerJob, en
     });
     await step('unfinished photos cleared:', async () => String(await sweepUploads({ db: app.db, now: app.now }, d.store)));
     await step('unfinished videos cleared:', async () => String(await sweepVideos({ db: app.db, now: app.now }, d.store)));
+    // Phase 168: a change a super admin's Claude prepared holds what was typed. It goes when its half hour is up.
+    await step('old Claude changes cleared:', async () => { clearOldChanges({ db: app.db, audit: app.audit, now: app.now }); return 'done'; });
     await step('upload pieces cleared:', async () => String(await sweepPieces({ db: app.db, now: app.now }, d.store)));
     // Phase 161n1c (M-08): the holding place. Anything found there past its hour means an upload went wrong, so the run
     // is marked not ok as well as cleared.
