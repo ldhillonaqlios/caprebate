@@ -42,6 +42,30 @@ export type ConnectView = {
 
 const DONE: Readonly<Record<string, string>> = { ended: 'Claude is disconnected.', on: 'They can now connect Claude.', off: 'They can no longer connect Claude. Any connection they had has ended.' };
 
+/** The steps, in the order a person meets them. The guide's training section says the same; change both together. */
+function setUp(address: string): Safe {
+  return h`<h2>1. Check your Claude account</h2>
+      <p>For real client work, use our company's Claude Team account, not a personal one.</p>
+      <p>Trying it with a personal account? Use invented records only. First open Claude's settings, then Privacy, and switch off the setting that lets your chats improve its models.</p>
+      <h2>2. Set it up once</h2>
+      <ol>
+        <li>Open Claude. Go to <strong>Customize</strong>, then <strong>Connectors</strong>.</li>
+        <li>Is Cap Rebate already in the list? Go to step 5.</li>
+        <li>Add a <strong>custom connector</strong>. On a Team account, only an owner can do this, in the organisation's settings. They do it once for everyone.</li>
+        <li>Name it Cap Rebate. Paste this address, then press <strong>Add</strong>:<br><code>${address}</code></li>
+        <li>Press <strong>Connect</strong>. Sign in to Cap Rebate if asked. Then press <strong>Allow</strong>.</li>
+      </ol>
+      <h2>3. Use it</h2>
+      <p>Start a new chat. Check that Cap Rebate is switched on in the chat's list of connectors. Then try one of these:</p>
+      <ul>
+        <li>Which tasks of mine are late?</li>
+        <li>Which claims need something doing this week?</li>
+        <li>Look up a client by name. What are we still waiting for from them?</li>
+        <li>Which calls are booked this week?</li>
+      </ul>
+      <p class="help">Claude can make mistakes. Open the record in Cap Rebate before you act on an answer. Every look-up is kept in the audit log.</p>`;
+}
+
 export function connectClaudePage(nav: Safe, v: ConnectView): string {
   const done = v.done === null ? undefined : DONE[v.done];
   return page({
@@ -49,8 +73,7 @@ export function connectClaudePage(nav: Safe, v: ConnectView): string {
     body: h`<div class="pagehead"><div><h1>Connect Claude</h1>
         <p class="lede">Let your own Claude look things up in Cap Rebate. It can read. It cannot change anything.</p></div></div>
       ${done === undefined ? raw('') : h`<p class="ok">${done}</p>`}
-      ${v.allowed ? h`<h2>Your address</h2>
-        <p>Add this to Claude as a custom connector:</p><p><code>${v.address}</code></p>
+      ${v.allowed ? h`${setUp(v.address)}
         <h2>Your connections</h2>
         ${v.mine.length === 0 ? h`<p>Claude is not connected to your login.</p>` : h`<table class="stack"><thead><tr><th>Connected</th><th>Last used</th><th>Ends</th><th></th></tr></thead><tbody>
           ${v.mine.map((c) => h`<tr><td data-label="Connected">${ukDate(c.created_at)}</td><td data-label="Last used">${c.last_used_at === null ? 'Not yet' : ukDate(c.last_used_at)}</td>

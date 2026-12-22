@@ -427,6 +427,7 @@ export const HELP_SCREENS: readonly (readonly [prefix: string, code: string])[] 
   ['/staff/introducers', 'B30'], ['/staff/compliance', 'B33'], ['/staff/dashboard', 'B40'], ['/staff/reports', 'B40'], ['/staff/search', 'B41'],
   // The roles the super admin makes, before '/staff/admin' so the longer address wins.
   ['/staff/admin/roles', 'B54'],
+  ['/staff/connect-claude', 'B57'],
   ['/staff/admin-settings', 'B43'], ['/staff/audit', 'B45'], ['/staff/admin', 'B46'],
   // Email replies to sort are part of the chat's training section.
   ['/staff/replies', 'B49'],

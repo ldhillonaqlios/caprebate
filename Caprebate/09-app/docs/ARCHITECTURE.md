@@ -79,7 +79,7 @@ business area is a module with a front door, and a check refuses any route round
 2. **One way only.** Modules depend on each other in one direction, written in `architecture/modules.json` as the
    `order` (Phase 161l, 9 Nov 2026), from the bottom up:
    `shared` ← `core` ← `integrations` ← `clients` ← `assessment` ← `claims` ← `survey` ← `finance` ← `compliance` ←
-   `admin` ← `crm` ← `portal` ← `public-site` ← `app`. An area imports only areas below it. `clients` (Phase 161l1) is
+   `admin` ← `crm` ← `portal` ← `public-site` ← `connector` ← `app`. An area imports only areas below it. `clients` (Phase 161l1) is
    the client record (organisations, contacts, leads, bookings, tasks, messages: the CRM's tables and their plain
    rules), placed low so the modules that read a client need not import the CRM's screens, which sit near the top. `shared` is at the bottom because it
    is plain tools (no sign-in, no SQL) that the core's own pages are drawn with; `app` (`src/app/`) is the start-up
