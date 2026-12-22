@@ -30,6 +30,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AuthError, IDLE_CLIENT_MS, IDLE_STAFF_MS, IMAGE_LIMITS, signOutOtherSessions, PHOTO_HEADERS, SESSION_COOKIE_NAME, WELCOME_JOBS, changeOwnPassword, clearPhoto, dismissWelcome, findById, getSessionsIdByTokenHashRevokedAt, getUsersNById, hashToken, keepSectionChoice, kpiRow, lateBadge, navContext, nobodyBadge, piecesPage, readPhoto, refillForm, setPhoto, setSubMenu, singleFile, staffHelp, typedValues, welcomeShown } from '../core/index.ts';
 import type { Actor, App, StaffRequest } from '../core/index.ts';
 import { adminConfiguration, adminConnections, adminDevOutbox, adminPeopleAndKeys, adminRulesPage, adminSettingsTiles } from '../modules/admin/index.ts';
+import { connectClaudeRoutes } from '../modules/connector/index.ts';
 import { financeBilling, financePages } from '../modules/finance/index.ts';
 import type { FsObjectStore } from '../shared/index.ts';
 import { h, raw, page, HTML_HEADERS, type Safe } from '../shared/index.ts';
@@ -528,6 +529,7 @@ export async function handleStaff(
 
   /* ------------------------------------------------ · the roles a super admin makes, users, saved keys, addresses we cannot email */
   if ((mine = await adminPeopleAndKeys(w)) !== undefined) return mine;
+  if ((mine = await connectClaudeRoutes(w)) !== undefined) return mine;
 
   return 'not-mine';
 }

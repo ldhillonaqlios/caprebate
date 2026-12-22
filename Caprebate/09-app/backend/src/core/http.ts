@@ -265,7 +265,7 @@ export type WebRequest = {
  * `nav` and `problem` are the staff pages' own header and refusal page, lent so every section draws them the same.
  */
 export type StaffRequest = {
-  readonly d: { readonly app: App; readonly store: FsObjectStore; readonly newId: () => string };
+  readonly d: { readonly app: App; readonly store: FsObjectStore; readonly newId: () => string; readonly publicOrigin?: string };
   readonly req: IncomingMessage; readonly res: ServerResponse; readonly url: URL;
   readonly path: string; readonly method: string; readonly actor: Actor;
   readonly form: (r: IncomingMessage) => Promise<URLSearchParams>;

@@ -25,7 +25,7 @@ import type { AuditLog } from './audit.ts';
 import type { PasswordHasher } from './password.ts';
 import type { User } from './users.ts';
 import { findByEmailWithSecret, findById, hashToken, newId, setPasswordHash, toActor } from './users.ts';
-import { getPasswordResetTokensIdUserIdByTokenHash, getRateLimitHitsHitsByBucketWindowStart, getSessionsIdUserIdByTokenHash, getSessionsRevokedReasonRoleByTokenHash, getUsersRolePasswordTemporaryUntilById, insertPasswordResetTokens, insertRateLimitHits, insertSessions, listUsersIdEmailCanonicalByRoleAdminOpen, updatePasswordResetTokensUsedAtByIdUnused, updatePasswordResetTokensUsedAtByUserIdUnused, updateSessionsLastSeenAtById, updateSessionsRevokedAtRevokedReasonByIdRevokedAt, updateSessionsRevokedAtRevokedReasonByUserIdOthers, updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt, updateUsersPasswordTemporaryUntilById2 } from './data.ts';
+import { getPasswordResetTokensIdUserIdByTokenHash, getRateLimitHitsHitsByBucketWindowStart, getSessionsIdUserIdByTokenHash, getSessionsRevokedReasonRoleByTokenHash, getUsersRolePasswordTemporaryUntilById, insertPasswordResetTokens, insertRateLimitHits, insertSessions, listUsersIdEmailCanonicalByRoleAdminOpen, updatePasswordResetTokensUsedAtByIdUnused, updatePasswordResetTokensUsedAtByUserIdUnused, updateSessionsLastSeenAtById, updateSessionsRevokedAtRevokedReasonByIdRevokedAt, updateSessionsRevokedAtRevokedReasonByUserIdOthers, updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt, updateUsersPasswordTemporaryUntilById2, updateConnectorGrantsEndedByUserId } from './data.ts';
 
 /** The ONE message every authentication failure returns. */
 export const GENERIC_AUTH_FAILURE = 'those details did not match';
@@ -410,6 +410,8 @@ export function logout(d: Deps, session_id: string, actor: User): void {
 }
 
 export function revokeAllSessions(d: Deps, user_id: string, reason: string): number {
+  // Their Claude's connection too (Phase 166): it is a way in, like a session.
+  updateConnectorGrantsEndedByUserId(d.db, [d.now(), reason, user_id]);
   const r = updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt(d.db, [d.now(), reason, user_id]);
   d.audit.append({
     at: d.now(), kind: 'SESSION_REVOKED', outcome: 'ALLOWED',

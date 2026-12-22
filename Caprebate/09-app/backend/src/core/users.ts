@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Db } from './db.ts';
 import type { AppRole } from './roles.ts';
 import type { Actor } from './authz.ts';
-import { getUsersIdEmailByEmailCanonical, getUsersIdEmailById, insertUsers, listUsersIdEmail, updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt, updateUsersDisabledAtUpdatedAtById, updateUsersPasswordHashUpdatedAtById, updateUsersRoleUpdatedAtById } from './data.ts';
+import { getUsersIdEmailByEmailCanonical, getUsersIdEmailById, insertUsers, listUsersIdEmail, updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt, updateUsersDisabledAtUpdatedAtById, updateUsersPasswordHashUpdatedAtById, updateUsersRoleUpdatedAtById, updateConnectorGrantsEndedByUserId } from './data.ts';
 
 /** What the rest of the application may see. THERE IS NO password_hash HERE. */
 export type User = {
@@ -95,6 +95,7 @@ export function disableUser(db: Db, now: () => string, user_id: string): void {
   db.tx(() => {
     updateUsersDisabledAtUpdatedAtById(db, [t, t, user_id]);
     updateSessionsRevokedAtRevokedReasonByUserIdRevokedAt(db, [t, 'USER_DISABLED', user_id]);
+    updateConnectorGrantsEndedByUserId(db, [t, 'USER_DISABLED', user_id]);
   });
 }
 

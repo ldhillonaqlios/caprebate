@@ -16,7 +16,7 @@ export const LEGAL_PAGES: readonly (readonly [path: string, title: string, key: 
   ['/terms/', 'Website terms of use', 'terms', '2026-11-11'],
   ['/portal-terms/', 'Client portal terms', 'portal-terms', '2026-11-05'],
   ['/privacy-policy/', 'Privacy policy', 'privacy-policy', '2026-11-11'],
-  ['/cookies/', 'Cookie policy', 'cookies', '2026-11-05'],
+  ['/cookies/', 'Cookie policy', 'cookies', '2026-12-22'],
   ['/acceptable-use/', 'Acceptable use', 'acceptable-use', '2026-10-20'],
   ['/accessibility/', 'Accessibility statement', 'accessibility', '2026-11-11'],
   ['/disclaimer/', 'Disclaimer', 'disclaimer', '2026-10-20'],

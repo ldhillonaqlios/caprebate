@@ -15,6 +15,7 @@
   "crm",
   "portal",
   "public-site",
+  "connector",
   "app"
  ],
  "doors": {
@@ -31,6 +32,7 @@
   "finance": "src/modules/finance/index.ts",
   "compliance": "src/modules/compliance/index.ts",
   "admin": "src/modules/admin/index.ts",
+  "connector": "src/modules/connector/index.ts",
   "app": null
  },
  "files": {
@@ -95,6 +97,10 @@
    "kind": "logic"
   },
   "src/core/backoffice.ts": {
+   "area": "core",
+   "kind": "logic"
+  },
+  "src/core/connector-keys.ts": {
    "area": "core",
    "kind": "logic"
   },
@@ -1113,6 +1119,30 @@
   "src/modules/compliance/routes.ts": {
    "area": "compliance",
    "kind": "routes"
+  },
+  "src/modules/connector/claude-sign-in.ts": {
+   "area": "connector",
+   "kind": "logic"
+  },
+  "src/modules/connector/index.ts": {
+   "area": "connector",
+   "kind": "other"
+  },
+  "src/modules/connector/mcp.ts": {
+   "area": "connector",
+   "kind": "logic"
+  },
+  "src/modules/connector/pages.ts": {
+   "area": "connector",
+   "kind": "page"
+  },
+  "src/modules/connector/routes.ts": {
+   "area": "connector",
+   "kind": "routes"
+  },
+  "src/modules/connector/tools.ts": {
+   "area": "connector",
+   "kind": "other"
   },
   "src/modules/crm/accountant-port.ts": {
    "area": "crm",

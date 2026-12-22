@@ -69,3 +69,6 @@ export type { PasswordHasher } from './password.ts';
 export type { EmailLayout, Method } from './sign-in.ts';
 // Phase 161m: the core's rules register.
 export { CORE_RULES, rulesThroughCore } from './logic/rules.ts';
+// Phase 166: the Claude connector's keys (src/core/connector-keys.ts).
+export { allowConnection, connectorPeople, connectorPerson, disconnect, keysForCode, keysForRenewal, mayConnect, openConnections, setMayConnect } from './connector-keys.ts';
+export type { ConnectionLine, ConnectorDeps, PersonLine } from './connector-keys.ts';
