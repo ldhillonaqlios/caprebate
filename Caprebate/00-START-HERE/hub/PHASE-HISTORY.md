@@ -14706,6 +14706,31 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 166 — the Claude connector, read only (22 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir asked for a Claude connector for staff with a set-up guide, like CPD Validate's ("Plan the connector", then "Build read-only"). A member of staff can now connect their own Claude and ask it to look things up. It can read and nothing else. Not on the run sheet beforehand: asked for in chat. Board item 13852121122. Merge Phase 165 (PR 133) first.
+
+**How it works.**
+- **Switched on person by person**, on the new Connect Claude page, by whoever runs the logins (`user.update`: the super admin once Phase 165 is in). Off for everyone at the start.
+- **Our own sign-in** (`src/modules/connector/`, migration 128): the person signs in as usual with their second step and presses Allow. It returns only to Claude's two addresses. Keys last an hour, the connection 90 days, and only hashes are kept. Disconnecting, the switch, a role change or a login turned off ends it at once.
+- **Eight look-ups**: who am I, search, one client, claims, one claim, leads, tasks, booked calls. Each asks the same function the screen asks. The actor carries `through_claude`, so `can` asks the view-only login's rules as well as the person's role. No claim value, estimate, fee, invoice, note or message comes out, for an Admin either, and an amount typed into a task's name is taken out.
+- **Every look-up is in the audit log**, by its name alone. 300 in 15 minutes for one person.
+- **The set-up steps** are on the page and in the user guide (B57).
+- Built in one pull request, not the two in the plan, because phases are never stacked.
+
+**Checks, run on the Mac in a clean checkout.** This branch: 4,349 tests, 4,343 pass, 0 fail, 6 skipped. With Phase 165 merged in, in a throwaway copy: 4,358 tests, 4,352 pass, 0 fail, 6 skipped. Dependency audit, the lints and the type check pass; plain words green. In the demo a script acted as Claude from Allow to a look-up to Disconnect, after which it was refused. The page was looked at on desktop, 375 px and 320 px with no overflow. No engine change, so the regression totals were not run.
+
+**Not done, and where it went.**
+- **A real Claude has not connected.** Lakhbir tries it on the test website, which needs his own sign-in.
+- **Before real client data**: a Claude Team account, the data protection officer's approval of this use, and the list of who receives client data brought up to date.
+- **The cookie policy** gained one short-lived cookie (`cb_connect`) and a new version, so it needs the data protection officer's approval again.
+- **`TRACKER.md` is not re-rendered here**, because it would clash with PR 133's. The row is in `TRACKER.csv`; once both are merged, run `node 03-app/caprebate-tracker.cjs render`.
+- Code has changed since the Phase 163 sweep, so 161n2's gate line 11 needs the sweep again.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 163 — Sweep and stress-test, after Phases 161n1a to 161n1e and before go-live — 17 November 2026 (Claude Code, on the Mac's OneDrive copy)
 
 **ACTIONS AND OUTCOMES (as on the run sheet).** Phase 163, 17 Nov 2026: swept the board, the tracker, the disk, the open pull requests and the test website after ITRoadway's second review was answered (Phases 161n1a to 161n1e) and the Turso proof passed, and re-ran every check. Board and tracker agree both ways. Four faults found and fixed. (1) ITRoadway's H-03, a must-fix, had been taken by no phase: the runbook still connected the live document store to Production and Preview, and the developer's pack still asked E1, which ITRoadway had answered. Now the store and every key are on Production only, with no previews on the live project; a test holds the runbook to it. (2) The payload proof had gone blind when 161n1c made the export a POST: it now passes again and runs with every check. (3) and (4) Dependabot's first week showed that a package shared by the two folders failed every time it moved in one, and that a pinned Action's version comment was left stale; both fixed. Two items answered by building moved to Done (the root lock file, whose Word question 286 is closed; the developer's D1 to D20), four names and owners were brought up to date, the solicitor brief was parked, and the alert addresses got their own item. The message to ITRoadway (what we fixed, finding by finding, and what they must set up) is drafted in Outlook for Lakhbir to attach the pack and send. PR 123, for Lakhbir to merge. 5,815 checks across the four suites. Next: Phase 161n2 (go-live), waiting on its gate.

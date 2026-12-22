@@ -155,6 +155,7 @@ export type CookieLine = {
 export const COOKIE_LIST: readonly CookieLine[] = Object.freeze([
   { name: 'cb_session', kind: 'cookie', optional: false, why: 'Keeps you signed in after you log in.', howLong: 'Up to 8 hours, or until you sign out', where: 'The client portal and the back office' },
   { name: 'cb_step', kind: 'cookie', optional: false, why: 'Remembers that you entered your password, while you finish your second sign-in step.', howLong: '15 minutes', where: 'Signing in' },
+  { name: 'cb_connect', kind: 'cookie', optional: false, why: 'Remembers that a member of our team is connecting their Claude, while they sign in.', howLong: '10 minutes', where: 'Signing in, for our team only' },
   { name: 'cb_draft', kind: 'cookie', optional: false, why: 'Keeps your answers while you fill in our free assessment, so you do not lose them.', howLong: '6 hours', where: 'The free assessment' },
   { name: CONSENT_COOKIE, kind: 'cookie', optional: false, why: 'Remembers your answer to our cookie question, so we do not ask on every page.', howLong: '12 months', where: 'Every page' },
   { name: '_ga', kind: 'cookie', optional: true, why: 'Set by Google Analytics, only after you press “Accept all”, to tell one visit from the next.', howLong: '2 years', where: 'Our older home page only, and only while Google Analytics is switched on (it is off today)' },

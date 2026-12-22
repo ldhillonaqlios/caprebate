@@ -4052,3 +4052,63 @@ The area is for our own checks. It does not go in a client report.
   the questions themselves.
 
 ---
+
+### Training — `B57` Connect Claude
+
+Address: /staff/connect-claude (open the menu under your name, then **Connect Claude**)
+
+**What it is for**
+It lets your own Claude look things up in Cap Rebate for you. You ask in plain words. Claude finds the answer. It can
+read. It cannot change, send or delete anything.
+
+**Who can open it**
+All staff can open the page. You can connect only after someone switches it on for you. The person who runs your logins
+does that. It is off for everyone at the start.
+
+**How to switch it on for someone**
+1. Open **Connect Claude**. Go to **Who can connect Claude**.
+2. Find the person. Press **Switch on**.
+3. Ask them to follow the steps below.
+
+**How to connect your own Claude**
+1. For real client work, use our company's Claude Team account. Do not use a personal one.
+2. In Claude, go to **Customize**, then **Connectors**.
+3. Is Cap Rebate in the list already? Go to step 6.
+4. Add a **custom connector**. On a Team account, only an owner can do this. They do it once for
+   everyone.
+5. Name it Cap Rebate. Paste the address from your **Connect Claude** page. Press **Add**.
+6. Press **Connect**. Sign in to Cap Rebate, with your second step. Then press **Allow**.
+7. Start a new chat. Ask "Which tasks of mine are late?"
+
+**What Claude can look up**
+- Clients, their contacts and their properties.
+- Leads.
+- Claims: the stage, the next action, open tasks and the documents we have asked for.
+- Your tasks and the calls booked.
+
+It sees only what your own role can see. A surveyor's Claude finds only that surveyor's jobs.
+
+**What it never sees**
+- Claim values, estimates, fees and invoices. This is so even for an Admin.
+- Notes, messages and emails.
+- What is inside a document.
+- The compliance registers, the audit log and logins.
+
+If someone types an amount in the name of a task, Claude sees "[amount not shown]".
+
+**How to stop it**
+- Press **Disconnect** on your page.
+- The person who runs your logins can press **Switch off**. It stops at once.
+- It also stops if your role changes or your login is turned off.
+- It ends by itself after 90 days. Then press **Connect** in Claude again.
+
+**What it refuses, and why**
+- **Allow**, if it is not switched on for you.
+- Any app that is not Claude.
+- More than 300 look-ups in 15 minutes. Wait, then try again.
+
+**Check yourself**
+- *Someone sends me a link that opens the Allow page. What do I do?* Press **Cancel**. Press **Allow** only if you just
+  pressed Connect in your own Claude.
+- *Claude says a claim has no value. Is that right?* No. Claude cannot see values. Open the claim in Cap Rebate.
+- *Can I ask Claude to move a claim on?* No. It can only read. Do it in Cap Rebate.

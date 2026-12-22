@@ -105,6 +105,7 @@ export const EXEMPT: readonly { readonly match: RegExp; readonly why: string }[]
   { match: /^\/(enquiry|notices\/complaint|cookies\/choice)$/, why: 'a public form a visitor sends before any sign-in; it changes nothing for the session, and the enquiry has its own security check' },
   { match: /^\/assessment(\/|$)/, why: 'the free check on the website, filled in before anyone signs in; it changes nothing for a session' },
   { match: /^\/account\/(create|verify)$/, why: 'making a client account, before any sign-in' },
+  { match: /^\/(mcp|oauth\/(token|register))$/, why: 'Claude\'s own server calls these: /mcp and the keys are opened by its key or its code, and no cookie of ours is read there' },
   { match: /^\/login\/(forgot|reset)$/, why: 'a forgotten password, sent from outside any session' },
 ]);
 
@@ -130,6 +131,7 @@ export const SENSITIVE: readonly { readonly match: RegExp; readonly why: string 
   { match: /^\/portal\/letter\/sign$/, why: 'the client signs the engagement letter' },
   { match: /^\/staff\/(claims|leads)\/export\.csv$/, why: 'the claims or leads list saved as a file of client data' },
   { match: /^\/staff\/users\/(create|[^/]+\/(role|disable|temporary-password|reset-two-factor))$/, why: 'a staff login made, its role changed, switched off, or its password or second step reset' },
+  { match: /^\/(oauth\/consent|staff\/connect-claude\/people)$/, why: 'your own Claude let in to look things up, or who may connect one' },
   { match: /^\/staff\/admin\/roles(\/[^/]+(\/retire)?)?$/, why: 'what a role may do' },
   { match: /^\/staff\/admin-settings\//, why: 'a setting or switch' },
   { match: /^\/staff\/compliance\/(settings|holds|rights)$/, why: 'a compliance setting, a hold on deletion, or a data rights request' },

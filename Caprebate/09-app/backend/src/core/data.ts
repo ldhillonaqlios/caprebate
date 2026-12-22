@@ -592,3 +592,62 @@ export function getUsersCountByBusinessIdsEmailCanonical<T extends Row = Row>(db
 export function listUsersIdDisplayNameByIdsDisabledAt<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
   return db.all<T>('SELECT DISTINCT u.id, u.display_name FROM users u WHERE u.id IN (SELECT value FROM json_each(?)) AND u.disabled_at IS NULL ORDER BY u.display_name ASC', params);
 }
+
+// connector_people, connector_grants, connector_codes, connector_keys (Phase 166, src/core/connector-keys.ts)
+export function getConnectorPerson<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT user_id FROM connector_people WHERE user_id = ?', params);
+}
+export function insertConnectorPerson(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT OR IGNORE INTO connector_people (user_id, allowed_by, allowed_at) VALUES (?, ?, ?)', params);
+}
+export function deleteConnectorPeopleByUserId(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_people WHERE user_id = ?', params);
+}
+export function listConnectorPeople<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return db.all<T>('SELECT u.id, u.display_name, u.role, EXISTS (SELECT 1 FROM connector_people p WHERE p.user_id = u.id) AS allowed, ' +
+    'EXISTS (SELECT 1 FROM connector_grants g WHERE g.user_id = u.id AND g.ended_at IS NULL AND g.role = u.role AND g.expires_at > ?) AS open ' +
+    "FROM users u WHERE u.disabled_at IS NULL AND u.role <> 'CLIENT' ORDER BY u.display_name", params);
+}
+export function insertConnectorGrant(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_grants (id, user_id, role, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', params);
+}
+export function getConnectorGrantById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT id, user_id, role, created_at, expires_at, last_used_at, ended_at FROM connector_grants WHERE id = ?', params);
+}
+export function listConnectorGrantsOpenByUserId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return db.all<T>('SELECT id, created_at, expires_at, last_used_at FROM connector_grants ' +
+    'WHERE user_id = ? AND ended_at IS NULL AND expires_at > ? ORDER BY created_at DESC', params);
+}
+export function updateConnectorGrantLastUsedById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_grants SET last_used_at = ? WHERE id = ?', params);
+}
+export function updateConnectorGrantEndedById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_grants SET ended_at = ?, ended_reason = ? WHERE id = ? AND ended_at IS NULL', params);
+}
+export function updateConnectorGrantsEndedByUserId(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_grants SET ended_at = ?, ended_reason = ? WHERE user_id = ? AND ended_at IS NULL', params);
+}
+export function insertConnectorCode(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_codes (code_hash, grant_id, challenge, redirect_uri, expires_at) VALUES (?, ?, ?, ?, ?)', params);
+}
+export function getConnectorCode<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT code_hash, grant_id, challenge, redirect_uri, expires_at, used_at FROM connector_codes WHERE code_hash = ?', params);
+}
+export function updateConnectorCodeUsed(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL', params);
+}
+export function deleteConnectorCodesExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_codes WHERE expires_at < ?', params);
+}
+export function insertConnectorKey(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_keys (key_hash, grant_id, kind, expires_at) VALUES (?, ?, ?, ?)', params);
+}
+export function getConnectorKey<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT key_hash, grant_id, kind, expires_at, used_at FROM connector_keys WHERE key_hash = ?', params);
+}
+export function updateConnectorKeyUsed(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_keys SET used_at = ? WHERE key_hash = ? AND used_at IS NULL', params);
+}
+export function deleteConnectorKeysExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_keys WHERE expires_at < ?', params);
+}

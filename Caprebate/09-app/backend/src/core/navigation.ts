@@ -308,7 +308,7 @@ function signOut(): Safe {
 function userMenu(name: string, actor: Actor, settingsHref: string): Safe {
   return h`<details class="usermenu"><summary><span class="avatar" aria-hidden="true">${name.slice(0, 1).toUpperCase()}</span><span class="uname">${name}</span></summary>
     <div class="menu-pop"><p class="who">${name}<br><span class="help">${ROLE_WORDS[actor.role]}</span></p>
-    <a href="${settingsHref}">Your account</a><a href="${settingsHref.startsWith('/portal') ? '/portal/two-factor' : '/staff/two-factor'}">Your second step</a>${signOut()}</div></details>`;
+    <a href="${settingsHref}">Your account</a><a href="${settingsHref.startsWith('/portal') ? '/portal/two-factor' : '/staff/two-factor'}">Your second step</a>${settingsHref.startsWith('/portal') ? raw('') : h`<a href="/staff/connect-claude">Connect Claude</a>`}${signOut()}</div></details>`;
 }
 
 /** The back office's header and tabs, for a staff login. */
@@ -427,6 +427,7 @@ export const HELP_SCREENS: readonly (readonly [prefix: string, code: string])[] 
   ['/staff/introducers', 'B30'], ['/staff/compliance', 'B33'], ['/staff/dashboard', 'B40'], ['/staff/reports', 'B40'], ['/staff/search', 'B41'],
   // The roles the super admin makes, before '/staff/admin' so the longer address wins.
   ['/staff/admin/roles', 'B54'],
+  ['/staff/connect-claude', 'B57'],
   ['/staff/admin-settings', 'B43'], ['/staff/audit', 'B45'], ['/staff/admin', 'B46'],
   // Email replies to sort are part of the chat's training section.
   ['/staff/replies', 'B49'],

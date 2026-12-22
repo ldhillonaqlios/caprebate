@@ -21,6 +21,11 @@ import { DPO_ROLE, type AppRole } from './roles.ts';
 import { customRoleOf, type BorrowableRole } from './custom-roles.ts';
 
 export type Actor = {
+  /**
+   * PHASE 166: this person's own Claude is asking, not the person. Everything is then asked twice: of their role, as always,
+   * and of the view-only login's table (READ_ONLY_RULES). Both must say yes, so it writes nothing and sees no value.
+   */
+  readonly through_claude?: true;
   readonly id: string;
   readonly role: AppRole;
   /** Set for CLIENT only: the one business they may reach. */
@@ -762,6 +767,9 @@ export function canAsDpo(
  */
 export function can(actor: Actor, action: string, object: Obj): boolean {
   if (actor.disabled) return false;
+
+  // Through Claude, the view-only login's table must say yes too, whatever the role (Phase 166). It only ever takes away.
+  if (actor.through_claude === true && !canAsReadOnly({ ...actor, role: 'READ_ONLY' }, action, object)) return false;
 
   // A DPO actor is decided by its own switched-off table and by nothing below. Off, that is a refusal.
   if ((actor.role as string) === DPO_ROLE) return canAsDpo(actor, action, object);

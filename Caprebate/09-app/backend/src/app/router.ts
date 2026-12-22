@@ -61,6 +61,7 @@ import { portalConfirmLink, portalEntry, portalSignLink } from '../modules/porta
 import { crmAssets, crmCallPage, crmReferralForm } from '../modules/crm/index.ts';
 import { claimsAssets } from '../modules/claims/index.ts';
 import { surveyAssets, surveySignoffLink } from '../modules/survey/index.ts';
+import { connectReturn, connectorRoutes } from '../modules/connector/index.ts';
 import { complianceIdentityHook, complianceLegalApprovals } from '../modules/compliance/index.ts';
 
 
@@ -293,6 +294,7 @@ export async function handleWeb(d: WebDeps, req: IncomingMessage, res: ServerRes
       : r.state === 'OFF' ? 'reading replies is off' : `read ${String(r.read)}, filed ${String(r.filed)}, to sort ${String(r.queued)}`);
     return 'handled';
   }
+  if ((mine = await connectorRoutes(w)) !== undefined) return mine;
   if ((mine = await complianceIdentityHook(w)) !== undefined) return mine;
   if ((mine = await publicSiteEnquiry(w)) !== undefined) return mine;
 
@@ -315,7 +317,7 @@ export async function handleWeb(d: WebDeps, req: IncomingMessage, res: ServerRes
         res.setHeader('set-cookie', stepCookie(r.token));
         redirect(res, '/login/step'); return 'handled';
       }
-      signedIn(res, r.login);
+      signedIn(req, res, r.login);
       return 'handled';
     } catch (e) {
       // GENERIC, ALWAYS. Never "no such user" — and `login` has already paid
@@ -350,11 +352,11 @@ export async function handleWeb(d: WebDeps, req: IncomingMessage, res: ServerRes
       // A second step just set up shows its recovery codes, once, here - they are kept nowhere as text, so
       // this answer is the page. With two or fewer left, the page after sign-in is "Your second step", which says so.
       const home = mayEnterBackOffice(toActor(r.login.user)) ? '/staff' : '/portal';
-      if (r.recovery_codes !== undefined) { html(res, 200, SI.recoveryCodesPage(r.recovery_codes, { href: home, label: 'I have saved them. Continue' })); return 'handled'; }
+      if (r.recovery_codes !== undefined) { const on = connectReturn(req, res) ?? home; html(res, 200, SI.recoveryCodesPage(r.recovery_codes, { href: on, label: 'I have saved them. Continue' })); return 'handled'; }
       if (r.recovery_left !== undefined && r.recovery_left <= RECOVERY_CODES_LOW) {
         redirect(res, r.login.user.role === 'CLIENT' ? '/portal/two-factor' : '/staff/two-factor'); return 'handled';
       }
-      redirectHome(res, r.login); return 'handled';
+      redirectHome(req, res, r.login); return 'handled';
     }
     if (r.kind === 'ACCOUNT_DONE') {
       res.setHeader('set-cookie', stepCookie(null));
@@ -534,12 +536,13 @@ function sessionCookie(r: LoginResult): string {
  * there is one place that knows who the back office is for. Both destinations authorise themselves; a client sent to
  * /staff would be refused rather than shown a page, which is why getting this wrong would be untidy and not unsafe.
  */
-function redirectHome(res: ServerResponse, r: LoginResult): void {
-  redirect(res, mayEnterBackOffice(toActor(r.user)) ? '/staff' : '/portal');
+function redirectHome(req: IncomingMessage, res: ServerResponse, r: LoginResult): void {
+  // Or back to the request to connect Claude, if that is what they were signing in for (Phase 166).
+  redirect(res, connectReturn(req, res) ?? (mayEnterBackOffice(toActor(r.user)) ? '/staff' : '/portal'));
 }
-function signedIn(res: ServerResponse, r: LoginResult): void {
+function signedIn(req: IncomingMessage, res: ServerResponse, r: LoginResult): void {
   res.setHeader('set-cookie', sessionCookie(r));
-  redirectHome(res, r);
+  redirectHome(req, res, r);
 }
 
 const FORGOT_SENT = 'If that address has a Cap Rebate login, we have sent it a link to choose a new password. It works for 30 minutes.';

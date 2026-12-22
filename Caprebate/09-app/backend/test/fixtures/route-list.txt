@@ -59,6 +59,14 @@ GET = /
 GET = /hooks/whatsapp
 POST = /hooks/whatsapp
 GET|POST = /hooks/read-replies
+GET = /.well-known/oauth-protected-resource
+GET = /.well-known/oauth-protected-resource/mcp
+GET = /.well-known/oauth-authorization-server
+POST = /oauth/register
+POST = /oauth/token
+* = /mcp
+GET = /oauth/authorize
+POST = /oauth/consent
 POST = /enquiry
 POST = /account/create
 GET = /account/verify
@@ -250,6 +258,9 @@ POST = /staff/users/create
 * ~ /^\/staff\/keys\/([A-Z0-9_]{1,64})(\/unsave)?$/
 GET = /staff/email-addresses
 POST = /staff/email-addresses/lift
+GET = /staff/connect-claude
+POST = /staff/connect-claude/disconnect
+POST = /staff/connect-claude/people
 --
 GET = /staff/clients
 * ~ /^\/staff\/clients\/([A-Za-z0-9-]+)\/engagement\/send$/

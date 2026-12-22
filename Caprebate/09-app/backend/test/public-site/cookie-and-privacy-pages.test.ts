@@ -238,6 +238,7 @@ describe('Phase 161g item 2: the cookie list is tested, not typed', () => {
     const line = (n: string) => COOKIE_LIST.find((c) => c.name === n)!.howLong;
     assert.equal(CONSENT_MAX_AGE, 365 * 24 * 60 * 60); assert.equal(line(CONSENT_COOKIE), '12 months');
     assert.equal(STEP_TTL_MS, 15 * 60 * 1000); assert.equal(line('cb_step'), '15 minutes');
+    assert.match(readFileSync(join(SRC, 'modules', 'connector', 'routes.ts'), 'utf8'), /const RETURN_SECONDS = 600;/); assert.equal(line('cb_connect'), '10 minutes');
     assert.match(readFileSync(join(SRC, 'core', 'auth.ts'), 'utf8'), /const SESSION_TTL_MS = 8 \* 60 \* 60 \* 1000;/); assert.match(line('cb_session'), /^Up to 8 hours/);
     assert.match(readFileSync(join(SRC, 'modules', 'assessment', 'routes.ts'), 'utf8'), /setCookie\(res, DRAFT_COOKIE, draft\.token, 60 \* 60 \* 6\)/); assert.equal(line('cb_draft'), '6 hours');
   });
