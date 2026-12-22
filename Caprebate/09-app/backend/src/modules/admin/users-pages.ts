@@ -139,8 +139,8 @@ export function usersPage(actor: Actor, rows: readonly S.StaffRow[], error: stri
       <p class="help"><strong>You cannot change someone's name, username or photo.</strong> Only they can, from their
       own account. Changing a role signs that person out at once. They sign in again with the new role.</p>
       <p class="help" id="super-admin-help"><strong>Only a super admin can open this page.</strong> An Admin can do everything
-      else in the back office. A super admin can also add people, change roles, reset passwords and turn accounts off,
-      for other super admins too. Keep at least two, so one person’s lost phone does not lock everyone out.</p>
+      else in the back office. A super admin can also add people, change a role,
+        reset a password or turn a login off. They can do that to other super admins too. Keep at least two, so one person’s lost phone does not lock everyone out.</p>
 
       <div class="tablewrap"><table class="stack userlist"><thead><tr><th>Name</th><th>Role</th><th>Hours set</th><th>Photo</th><th>State</th><th></th></tr></thead>
       <tbody>${rows.map((r) => h`<tr>
