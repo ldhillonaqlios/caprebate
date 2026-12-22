@@ -18,7 +18,7 @@ export function allowPage(nav: Safe, display_name: string, fields: readonly (rea
       <form method="post" action="/oauth/consent">
         ${fields.map(([k, v]) => h`<input type="hidden" name="${k}" value="${v}">`)}
         <button class="btn btn-primary" type="submit" name="answer" value="allow">Allow</button>
-        <button class="btn" type="submit" name="answer" value="cancel">Cancel</button>
+        <button class="btn btn-quiet" type="submit" name="answer" value="cancel">Cancel</button>
       </form>`,
   });
 }
@@ -56,7 +56,7 @@ export function connectClaudePage(nav: Safe, v: ConnectView): string {
           ${v.mine.map((c) => h`<tr><td data-label="Connected">${ukDate(c.created_at)}</td><td data-label="Last used">${c.last_used_at === null ? 'Not yet' : ukDate(c.last_used_at)}</td>
             <td data-label="Ends">${ukDate(c.expires_at)}</td><td><form method="post" action="${CONNECT_PATH}/disconnect"><input type="hidden" name="connection" value="${c.id}"><button class="linkish" type="submit">Disconnect</button></form></td></tr>`)}
           </tbody></table>`}`
-        : h`<p>Claude is not switched on for your login. Ask the person who runs your logins to switch it on.</p>`}
+        : h`<p>Claude is not switched on for your login. ${v.people === null ? 'Ask the person who runs your logins to switch it on.' : 'You can switch it on below.'}</p>`}
       ${v.people === null ? raw('') : h`<h2>Who can connect Claude</h2>
         <p class="help">It is off for everyone until you switch it on. Switching it off ends their connection at once.</p>
         <table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Claude</th><th></th></tr></thead><tbody>

@@ -144,7 +144,7 @@ export async function connectClaudeRoutes(w: StaffRequest): Promise<WebResult | 
   /* Who may switch it on for others is whoever runs the logins: the same permission as changing a login. */
   const runsLogins = can(actor, 'user.update', { type: 'user', id: actor.id, role: actor.role });
 
-  if (path === CONNECT_PATH && method === 'GET') {
+  if (path === '/staff/connect-claude' && method === 'GET') {
     html(res, 200, connectClaudePage(header(actor), {
       address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), mine: openConnections(c, actor.id),
       people: runsLogins ? connectorPeople(c) : null, done: url.searchParams.get('done'),
