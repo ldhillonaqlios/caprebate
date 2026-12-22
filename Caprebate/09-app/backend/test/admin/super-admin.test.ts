@@ -63,7 +63,7 @@ describe('an Admin who is not a super admin', () => {
       assert.equal(r.status, 200, path);
       assert.doesNotMatch(r.body, /href="\/staff\/(users|admin\/roles)|action="\/staff\/users/, `${path} offers a page this login cannot open`);
     }
-    assert.match((await H.get(PLAIN, '/staff?view=admin')).body, /Only a super admin can add people/);
+    assert.match((await H.get(PLAIN, '/staff?view=admin')).body, /<td data-label="Role">super admin<\/td>[\s\S]*Only a super admin can add people/);
     assert.match((await H.get('admin', '/staff/admin')).body, /href="\/staff\/users"/);
   });
 

@@ -221,7 +221,7 @@ export function listSessionsDisplayNameRoleByUserIdLastSeenAt<T extends Row = Ro
     "FROM users u WHERE u.disabled_at IS NULL AND u.role <> 'CLIENT' ORDER BY u.display_name", params);
 }
 export function listSessionsIdDisplayNameByUserIdRole<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>("SELECT u.id, u.display_name, u.role, u.disabled_at, (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last FROM users u WHERE u.role <> 'CLIENT' ORDER BY u.display_name", params);
+  return db.all<T>("SELECT u.id, u.display_name, u.role, u.super_admin, u.disabled_at, (SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last FROM users u WHERE u.role <> 'CLIENT' ORDER BY u.display_name", params);
 }
 export function updateSessionsLastSeenAtById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', params);

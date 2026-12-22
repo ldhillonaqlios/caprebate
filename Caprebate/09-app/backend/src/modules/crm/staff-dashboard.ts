@@ -250,14 +250,14 @@ export function staffWorking(app: App, actor: Actor): WorkingRow[] {
 
 /** People who can sign in, and those archived, on the Admin tab. The tools for each are a super admin's (Phase 165). */
 function peopleCard(app: App, actor: Actor): Safe {
-  const people = listSessionsIdDisplayNameByUserIdRole<{ id: string; display_name: string; role: string; disabled_at: string | null; last: string | null }>(app.db);
+  const people = listSessionsIdDisplayNameByUserIdRole<{ id: string; display_name: string; role: string; super_admin: number; disabled_at: string | null; last: string | null }>(app.db);
   const now = app.now();
   const runs = settingsModule.canAdminister(actor);
   const active = people.filter((p) => p.disabled_at === null);
   const archived = people.filter((p) => p.disabled_at !== null);
   const back = h`<input type="hidden" name="back" value="/staff?view=admin">`;
   return card('people', 'People', h`<table class="stack dash-table"><thead><tr><th>Who</th><th>Role</th><th>Last signed in</th>${runs ? h`<th>Do</th>` : raw('')}</tr></thead><tbody>${
-    active.map((p) => h`<tr><td data-label="Who">${p.display_name}</td><td data-label="Role">${p.role.replace(/_/g, ' ').toLowerCase()}</td>
+    active.map((p) => h`<tr><td data-label="Who">${p.display_name}</td><td data-label="Role">${p.super_admin === 1 ? 'super admin' : p.role.replace(/_/g, ' ').toLowerCase()}</td>
       <td data-label="Last signed in">${p.last === null ? h`<span class="help">Never</span>` : localStamp(p.last, now)}</td>
       ${!runs ? raw('') : h`<td data-label="Do"><form method="post" action="/staff/users/${p.id}/temporary-password" class="inline"><button class="linkish" type="submit">Reset password</button></form>${
         p.id === actor.id ? raw('') : h` · <form method="post" action="/staff/users/${p.id}/disable" class="inline">${back}<button class="linkish" type="submit">Archive</button></form>`}</td>`}</tr>`)}</tbody></table>
