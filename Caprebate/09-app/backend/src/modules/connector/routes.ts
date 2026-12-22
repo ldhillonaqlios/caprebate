@@ -9,18 +9,20 @@
  *   /oauth/token                                  Claude collects or renews its keys
  *   /mcp                                          Claude asks; its key is the only thing looked at, never a cookie
  *   /staff/connect-claude                         the person's own connection, and who may connect
+ *   /staff/connect-claude/changes/<id>            one change Claude prepared, for the person to confirm or cancel
  *
  * A browser's cookie opens the pages and never /mcp; Claude's key opens /mcp and never a page.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  JSON_HEADERS, PayloadTooLarge, allowConnection, authorise, can, connectorPeople, connectorPerson, cookie, disconnect, findById, form, html, inContext,
-  keysForCode, keysForRenewal, mayConnect, nav, openConnections, rateLimit, readBody, redirect, setCookie, setMayConnect, toActor,
-  type Actor, type ConnectorDeps, type StaffRequest, type WebRequest, type WebResult,
+  JSON_HEADERS, PayloadTooLarge, allowConnection, authorise, can, connectorPeople, connectorPerson, changesToConfirm, clearOldChanges, cookie, disconnect, findById, form, html, inContext,
+  keysForCode, keysForRenewal, mayConnect, nav, openConnections, rateLimit, readBody, redirect, setConnectionWrites, setCookie, setMayConnect, takeChange, toActor, waitingChange,
+  type Actor, type Change, type ConnectorDeps, type StaffRequest, type WaitingChange, type WebRequest, type WebResult,
 } from '../../core/index.ts';
 import { ASKED_FIELDS, CLIENT_ID, SCOPE, backTo, readAsked, registration, resourceFile, resourceOf, signInFile } from './claude-sign-in.ts';
+import { CHANGES_PATH, CHANGE_TOOLS, MOVED_ON, stillThere, type Saved } from './changes.ts';
 import { answer } from './mcp.ts';
-import { CONNECT_PATH, allowPage, connectClaudePage, goBackPage, notConnectedPage } from './pages.ts';
+import { CONNECT_PATH, allowPage, confirmPage, connectClaudePage, goBackPage, notConnectedPage } from './pages.ts';
 import { SCREEN_TOOLS, type Screen } from './screens.ts';
 import { TOOLS } from './tools.ts';
 
@@ -53,9 +55,46 @@ export function connectReturn(req: IncomingMessage, res: ServerResponse): string
   return `/oauth/authorize?${new URLSearchParams(q).toString()}`;
 }
 
-/** `screen` draws one back-office screen as a person (src/app/router.ts); only a super admin's full connection is lent it. */
-export async function connectorRoutes(w: WebRequest, screen: (actor: Actor, address: string) => Promise<Screen>): Promise<WebResult | undefined> {
+/** The back office, lent by the start-up wiring (src/app/router.ts) because its screens are above this module. */
+export type BackOffice = {
+  readonly screen: (actor: Actor, address: string) => Promise<Screen>;
+  /** Sends a filled form to the back office as this person: the answer comes back, or, given `res`, goes to their browser. */
+  readonly save: (actor: Actor, c: Change, res?: ServerResponse) => Promise<Saved>;
+};
+
+/** One line for a change made or not: the screen and the form's address, never what was typed. */
+function noteChange(c: ConnectorDeps, who: Actor, w: WaitingChange, kind: 'CLAUDE_CHANGE_MADE' | 'CLAUDE_CHANGE_CANCELLED', ok: boolean): void {
+  c.audit.append({ at: c.now(), kind, outcome: ok ? 'ALLOWED' : 'REFUSED', actor_id: who.id, actor_role: who.role, object_type: 'connector_grant', object_id: w.grant_id,
+    detail: { screen: w.change.page.split('?')[0] ?? '', form: w.change.target.split('?')[0] ?? '', said_yes: w.level === 'CHAT' ? 'in Claude' : 'on the Confirm page' } });
+}
+
+/** The Confirm page, and its two buttons. Only the person whose Claude prepared it, signed in, while it still waits. */
+async function changeRoutes(w: WebRequest, back: BackOffice): Promise<WebResult | undefined> {
+  const m = /^\/staff\/connect-claude\/changes\/([a-f0-9-]{36})(\/confirm|\/cancel)?$/.exec(w.path);
+  if (m === null || (m[2] === undefined ? w.method !== 'GET' : w.method !== 'POST')) return undefined;
+  const { d, res, actor } = w;
+  if (actor === undefined) { redirect(res, '/login'); return 'handled'; }
+  const c = deps(w);
+  const gone = (status: number, why: string): Promise<WebResult> => inContext(d, w.path, async () => { html(res, status, confirmPage(nav(actor), null, why)); return 'handled'; });
+  const it = waitingChange(c, actor.id, m[1] ?? '');
+  if (it === undefined) return gone(404, 'It was made, cancelled or ran out of time. A change waits half an hour. Ask Claude to prepare it again.');
+  if (m[2] === undefined) return inContext(d, w.path, async () => { html(res, 200, confirmPage(nav(actor), it)); return 'handled'; });
+  if (m[2] === '/cancel') {
+    if (takeChange(c, it.id)) noteChange(c, actor, it, 'CLAUDE_CHANGE_CANCELLED', true);
+    redirect(res, `${CONNECT_PATH}?done=cancelled`); return 'handled';
+  }
+  if (!await stillThere((at) => back.screen(actor, at), it.change)) { takeChange(c, it.id); return gone(409, MOVED_ON); }
+  if (!takeChange(c, it.id)) return gone(404, 'It has been made or cancelled already.');
+  // The website answers the person's browser itself, as if they had pressed the button on the screen. So a new temporary
+  // password is shown to them and never to Claude.
+  let ok = false;
+  try { ok = (await back.save(actor, it.change, res)).status < 400; } finally { noteChange(c, actor, it, 'CLAUDE_CHANGE_MADE', ok); }
+  return 'handled';
+}
+
+export async function connectorRoutes(w: WebRequest, back: BackOffice): Promise<WebResult | undefined> {
   const { d, req, res, url, path, method, actor } = w;
+  if (path.startsWith(`${CHANGES_PATH}/`)) return changeRoutes(w, back);
   if (!/^\/(mcp|oauth\/|\.well-known\/oauth-)/.test(path)) return undefined;
   const origin = originOf(d.publicOrigin);
   const c = deps(w);
@@ -98,7 +137,9 @@ export async function connectorRoutes(w: WebRequest, screen: (actor: Actor, addr
     try { message = await jsonBody(req, 256 * 1024); } catch (e) { if (e instanceof PayloadTooLarge) return json(res, 413, { error: 'too large' }); throw e; }
     const person: Actor = { ...toActor(who.user), through_claude: true };
     const a = await answer({ app: d.app, origin, actor: person, display_name: who.user.display_name,
-      ...(who.reads_all ? { screen: (address: string) => screen(toActor(who.user), address) } : {}) }, who.reads_all ? [...TOOLS, ...SCREEN_TOOLS] : TOOLS, message, (h) => {
+      ...(who.reads_all ? { screen: (address: string) => back.screen(toActor(who.user), address),
+        changing: { on: who.writes, user_id: who.user.id, grant_id: who.grant_id, deps: c, save: (x: Change) => back.save(toActor(who.user), x), made: (x: WaitingChange, ok: boolean) => noteChange(c, person, x, 'CLAUDE_CHANGE_MADE', ok) } } : {}),
+    }, who.reads_all ? [...TOOLS, ...SCREEN_TOOLS, ...CHANGE_TOOLS] : TOOLS, message, (h) => {
       c.audit.append({ at: c.now(), kind: 'CLAUDE_ASKED', outcome: h.outcome, actor_id: person.id, actor_role: person.role,
         object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool, ...(h.address === undefined ? {} : { screen: h.address }) } });
     });
@@ -148,8 +189,9 @@ export async function connectClaudeRoutes(w: StaffRequest): Promise<WebResult | 
   const runsLogins = can(actor, 'user.update', { type: 'user', id: actor.id, role: actor.role });
 
   if (path === '/staff/connect-claude' && method === 'GET') {
+    clearOldChanges(c);
     html(res, 200, connectClaudePage(header(actor), {
-      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), everything: actor.super_admin === true, mine: openConnections(c, actor.id),
+      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), everything: actor.super_admin === true, mine: openConnections(c, actor.id), waiting: changesToConfirm(c, actor.id),
       people: runsLogins ? connectorPeople(c) : null, done: url.searchParams.get('done'),
     }));
     return 'handled';
@@ -157,6 +199,12 @@ export async function connectClaudeRoutes(w: StaffRequest): Promise<WebResult | 
   if (path === '/staff/connect-claude/disconnect' && method === 'POST') {
     const ok = disconnect(c, actor, (await w.form(req)).get('connection') ?? '');
     redirect(res, ok ? `${CONNECT_PATH}?done=ended` : CONNECT_PATH); return 'handled';
+  }
+  if (path === '/staff/connect-claude/writes' && method === 'POST') {
+    const f = await w.form(req);
+    const to = f.get('to');
+    const ok = (to === 'on' || to === 'off') && setConnectionWrites(c, actor, f.get('connection') ?? '', to === 'on');
+    redirect(res, ok ? `${CONNECT_PATH}?done=writes-${String(to)}` : CONNECT_PATH); return 'handled';
   }
   if (path === '/staff/connect-claude/people' && method === 'POST') {
     const f = await w.form(req);

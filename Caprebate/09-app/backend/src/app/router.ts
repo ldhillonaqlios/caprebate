@@ -28,9 +28,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { AuthError, GENERIC_AUTH_FAILURE, IDLE_CLIENT_MS, IDLE_STAFF_MS, JSON_HEADERS, endedIdle, NotAuthorised, PIECE_BYTES, RECOVERY_CODES_LOW, SESSION_COOKIE_NAME, TEMPORARY_PASSWORD_EXPIRED, authenticate, clientIp, completePasswordReset, cookie, form, html, inContext, logout, nav, navContext, onlyLooking, putPiece, readBody, redirect, requestPasswordReset, simple, singleFile, startPieces, sweepPieces, toActor } from '../core/index.ts';
-import type { Actor, App, LoginResult, WebDeps, WebRequest, WebResult } from '../core/index.ts';
+import { AuthError, GENERIC_AUTH_FAILURE, IDLE_CLIENT_MS, IDLE_STAFF_MS, JSON_HEADERS, endedIdle, NotAuthorised, PIECE_BYTES, RECOVERY_CODES_LOW, SESSION_COOKIE_NAME, TEMPORARY_PASSWORD_EXPIRED, authenticate, clientIp, completePasswordReset, cookie, form, html, inContext, keepBody, logout, nav, navContext, onlyLooking, putPiece, readBody, redirect, requestPasswordReset, simple, singleFile, startPieces, sweepPieces, throughClaude, toActor } from '../core/index.ts';
+import type { Actor, App, Change, LoginResult, WebDeps, WebRequest, WebResult } from '../core/index.ts';
 import * as SI from '../core/index.ts'; // the sign-in steps (src/core/sign-in.ts), through the core's door
 import { SITE_CSS, CSS_HEADERS, PNG_HEADERS } from '../shared/index.ts';
 import { LOGO_INK_PNG } from '../shared/index.ts';
@@ -95,16 +96,16 @@ function piecesJson(res: ServerResponse, status: number, body: object): void {
  * A GET OF THE BACK OFFICE, DRAWN INTO A STRING, for `problem()` to redraw the page a refused form was on.
  * It is the ordinary route under the same login, so it shows exactly what that login's GET shows and nothing else.
  */
-function captureResponse(): { res: ServerResponse; done: Promise<{ status: number; body: string }> } {
-  let status = 200; const chunks: string[] = [];
-  let finish: (v: { status: number; body: string }) => void = () => {};
-  const done = new Promise<{ status: number; body: string }>((r) => { finish = r; });
+function captureResponse(): { res: ServerResponse; done: Promise<{ status: number; body: string; location: string | null }> } {
+  let status = 200; let location: string | null = null; const chunks: string[] = [];
+  let finish: (v: { status: number; body: string; location: string | null }) => void = () => {};
+  const done = new Promise<{ status: number; body: string; location: string | null }>((r) => { finish = r; });
   const fake = {
     headersSent: false,
-    writeHead(code: number) { status = code; this.headersSent = true; return fake; },
+    writeHead(code: number, headers?: { location?: string }) { status = code; location = headers?.location ?? null; this.headersSent = true; return fake; },
     setHeader() { return fake; },
     write(c: string | Buffer) { chunks.push(String(c)); return true; },
-    end(c?: string | Buffer) { if (c !== undefined) chunks.push(String(c)); finish({ status, body: chunks.join('') }); return fake; },
+    end(c?: string | Buffer) { if (c !== undefined) chunks.push(String(c)); finish({ status, body: chunks.join(''), location }); return fake; },
   };
   return { res: fake as unknown as ServerResponse, done };
 }
@@ -294,7 +295,7 @@ export async function handleWeb(d: WebDeps, req: IncomingMessage, res: ServerRes
       : r.state === 'OFF' ? 'reading replies is off' : `read ${String(r.read)}, filed ${String(r.filed)}, to sort ${String(r.queued)}`);
     return 'handled';
   }
-  if ((mine = await connectorRoutes(w, (who, address) => screenForClaude(w, who, address))) !== undefined) return mine;
+  if ((mine = await connectorRoutes(w, { screen: (who, address) => screenForClaude(w, who, address), save: (who, c, to) => saveForClaude(w, who, c, to) })) !== undefined) return mine;
   if ((mine = await complianceIdentityHook(w)) !== undefined) return mine;
   if ((mine = await publicSiteEnquiry(w)) !== undefined) return mine;
 
@@ -677,4 +678,23 @@ async function screenForClaude(w: WebRequest, who: Actor, address: string): Prom
       ?? await handleStaff({ app: d.app, store: d.store, newId, ...(d.publicOrigin === undefined ? {} : { publicOrigin: d.publicOrigin }), ...(d.signing === undefined ? {} : { signing: d.signing }) }, req, cap.res, u, 'GET', who, form, readBody);
     return seen === 'handled' ? cap.done : { status: 404, body: '' };
   }));
+}
+
+/**
+ * A FORM A SUPER ADMIN'S CLAUDE FILLED IN, SENT TO THE BACK OFFICE AS THAT PERSON (Phase 168), once they have said yes: the
+ * same address, the same checks and the same refusals as their own click, and every audit line marked as through Claude.
+ * With `to`, the answer goes to the person's own browser.
+ */
+async function saveForClaude(w: WebRequest, who: Actor, c: Change, to?: ServerResponse): Promise<{ status: number; body: string; location: string | null }> {
+  const { d, newId } = w;
+  const u = new URL(c.target, 'http://localhost');
+  const body = Buffer.from(c.body, 'utf8');
+  const sent = Object.assign(Readable.from([]), { method: 'POST', url: `${u.pathname}${u.search}`, socket: w.req.socket,
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(body.length) } }) as unknown as IncomingMessage;
+  keepBody(sent, body);
+  const cap = to === undefined ? captureResponse() : undefined;
+  const staff = { app: d.app, store: d.store, newId, ...(d.publicOrigin === undefined ? {} : { publicOrigin: d.publicOrigin }), ...(d.signing === undefined ? {} : { signing: d.signing }) };
+  const seen = await throughClaude(() => inContext(d, u.pathname, () => handleStaff(staff, sent, to ?? cap?.res as ServerResponse, u, 'POST', who, form, readBody), (at) => screenForClaude(w, who, at)));
+  if (seen !== 'handled') { if (to !== undefined) html(to, 404, simple('Not saved', 'That form is not there any more.')); return { status: 404, body: '', location: null }; }
+  return cap === undefined ? { status: to?.statusCode ?? 500, body: '', location: null } : cap.done;
 }

@@ -34,13 +34,15 @@ export const RENEW_AGAIN_MS = 30 * 1000;
 const LAST_USED_EVERY_MS = 60 * 1000;
 
 export type ConnectorDeps = { readonly db: Db; readonly audit: AuditLog; readonly now: () => string };
-type Grant = { id: string; user_id: string; role: string; created_at: string; expires_at: string; last_used_at: string | null; ended_at: string | null; reads_all: number };
+type Grant = { id: string; user_id: string; role: string; created_at: string; expires_at: string; last_used_at: string | null; ended_at: string | null; reads_all: number; writes: number };
 type Key = { key_hash: string; grant_id: string; kind: 'ACCESS' | 'RENEW'; expires_at: string; used_at: string | null };
 type Code = { code_hash: string; grant_id: string; challenge: string; redirect_uri: string; expires_at: string; used_at: string | null };
 
 export type KeyPair = { readonly access: string; readonly renew: string; readonly access_seconds: number };
 /** `reads_all`: a super admin, on a connection they allowed for everything they can open (Phase 167). Asked again on every use. */
-export type ConnectorPerson = { readonly user: User; readonly grant_id: string; readonly reads_all: boolean };
+export type ConnectorPerson = { readonly user: User; readonly grant_id: string; readonly reads_all: boolean;
+  /** Changes are switched on for this connection (Phase 168). Never without `reads_all`. */
+  readonly writes: boolean };
 
 const ms = (iso: string): number => Date.parse(iso);
 const later = (d: ConnectorDeps, by: number): string => new Date(ms(d.now()) + by).toISOString();
@@ -164,14 +166,21 @@ export function connectorPerson(d: ConnectorDeps, access: string | undefined): C
   if (s === undefined) return undefined;
   const last = s.grant.last_used_at;
   if (last === null || ms(d.now()) - ms(last) >= LAST_USED_EVERY_MS) updateConnectorGrantLastUsedById(d.db, [d.now(), s.grant.id]);
-  return { user: s.user, grant_id: s.grant.id, reads_all: s.grant.reads_all === 1 && s.user.super_admin };
+  return { user: s.user, grant_id: s.grant.id, reads_all: s.grant.reads_all === 1 && s.user.super_admin,
+    writes: s.grant.writes === 1 && s.grant.reads_all === 1 && s.user.super_admin };
+}
+
+/** Whose connection this is, if it still stands and may make changes (src/core/connector-changes.ts). */
+export function connectionWrites(d: ConnectorDeps, grant_id: string): User | undefined {
+  const s = standing(d, grant_id);
+  return s !== undefined && s.grant.writes === 1 && s.grant.reads_all === 1 && s.user.super_admin ? s.user : undefined;
 }
 
 /* ------------------------------------------------------------------ *
  * a person's own connections
  * ------------------------------------------------------------------ */
 
-export type ConnectionLine = { readonly id: string; readonly created_at: string; readonly expires_at: string; readonly last_used_at: string | null; readonly reads_all: number };
+export type ConnectionLine = { readonly id: string; readonly created_at: string; readonly expires_at: string; readonly last_used_at: string | null; readonly reads_all: number; readonly writes: number };
 
 export function openConnections(d: ConnectorDeps, user_id: string): ConnectionLine[] {
   return listConnectorGrantsOpenByUserId<ConnectionLine>(d.db, [user_id, d.now()]);

@@ -4059,7 +4059,7 @@ Address: /staff/connect-claude (open the menu under your name, then **Connect Cl
 
 **What it is for**
 It lets your own Claude look things up in Cap Rebate for you. You ask in plain words. Claude finds the answer. It can
-read. It cannot change, send or delete anything.
+read. It cannot change, send or delete anything. A super admin can let their own Claude make changes too.
 
 **Who can open it**
 All staff can open the page. You can connect only after someone switches it on for you. The person who runs your logins
@@ -4095,10 +4095,34 @@ A super admin's Claude can read every screen that person can open. That includes
 - Survey figures and reports.
 - The compliance registers, the audit log and the list of users.
 
-It still cannot change, send or delete anything. It cannot open a PDF or a photo a client sent us. It never sees
+It cannot open a PDF or a photo a client sent us. It never sees
 passwords, sign-in codes or saved keys. Did you connect before this was added? Press **Disconnect**, then connect again.
 
 Use our company's Claude Team account for this. What Claude reads is sent to that account.
+
+**How a super admin lets Claude make changes**
+Changes are off at the start. Only a super admin can switch them on, and only for their own Claude.
+1. Open **Connect Claude**. Find your connection in the list.
+2. Press **Switch changes on**. Press **Switch changes off** to stop.
+3. Start a new chat. Ask for the change in plain words.
+4. Claude shows you what it will save. Read each line.
+5. For a task, a note, a lead, or the details of a claim or property, say yes in the chat. Claude then saves it.
+6. For all the rest, Claude gives you a link. Open it. Check each line. Press **Confirm** or **Cancel**.
+
+Step 6 covers logins, money, deleting, and anything sent to a client. Claude cannot press **Confirm** for you. If you
+add a person, their temporary password shows on that page only. Claude never sees it.
+
+A change waits for half an hour. After that, ask again. If the screen has changed in the meantime, nothing is saved.
+Cap Rebate makes the same checks as when you do it by hand. The audit log marks each one as made through Claude.
+
+Sometimes a rule of ours asks a client for a document when a task is done or a lead is added. While a rule like that is
+on, those changes need **Confirm** too.
+
+**What Claude can never change**
+- Sign-offs, and the surveyor's work.
+- Your own password and second step.
+- Saved keys, and who can connect Claude.
+- Files. You upload those yourself.
 
 **What it never sees, unless you are a super admin**
 - Claim values, estimates, fees and invoices. This is so for an Admin too, unless they are a super admin.
@@ -4123,4 +4147,7 @@ If someone types an amount in the name of a task, Claude sees "[amount not shown
 - *Someone sends me a link that opens the Allow page. What do I do?* Press **Cancel**. Press **Allow** only if you just
   pressed Connect in your own Claude.
 - *Claude says a claim has no value. Is that right?* No. Claude shows values to a super admin only. Open the claim in Cap Rebate.
-- *Can I ask Claude to move a claim on?* No. It can only read. Do it in Cap Rebate.
+- *Can I ask Claude to move a claim on?* Only if you are a super admin with changes switched on. Claude gets it ready.
+  You press **Confirm**.
+- *Claude wants to make a change I did not ask for. What do I do?* Say no, or press **Cancel**. A client's message or
+  document may have asked for it. Tell the person who runs your logins.

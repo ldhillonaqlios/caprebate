@@ -131,7 +131,7 @@ export const SENSITIVE: readonly { readonly match: RegExp; readonly why: string 
   { match: /^\/portal\/letter\/sign$/, why: 'the client signs the engagement letter' },
   { match: /^\/staff\/(claims|leads)\/export\.csv$/, why: 'the claims or leads list saved as a file of client data' },
   { match: /^\/staff\/users\/(create|[^/]+\/(role|disable|temporary-password|reset-two-factor))$/, why: 'a staff login made, its role changed, switched off, or its password or second step reset' },
-  { match: /^\/(oauth\/consent|staff\/connect-claude\/people)$/, why: 'your own Claude let in to look things up, or who may connect one' },
+  { match: /^\/(oauth\/consent|staff\/connect-claude\/(people|writes|changes\/[^/]+\/confirm))$/, why: 'your own Claude let in, who may connect one, or a change it prepared' },
   { match: /^\/staff\/admin\/roles(\/[^/]+(\/retire)?)?$/, why: 'what a role may do' },
   { match: /^\/staff\/admin-settings\//, why: 'a setting or switch' },
   { match: /^\/staff\/compliance\/(settings|holds|rights)$/, why: 'a compliance setting, a hold on deletion, or a data rights request' },

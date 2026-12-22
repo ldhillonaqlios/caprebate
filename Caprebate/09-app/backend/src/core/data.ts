@@ -612,10 +612,10 @@ export function insertConnectorGrant(db: Db, params: readonly Param[] = []): { c
   return db.run('INSERT INTO connector_grants (id, user_id, role, created_at, expires_at, reads_all) VALUES (?, ?, ?, ?, ?, ?)', params);
 }
 export function getConnectorGrantById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
-  return db.get<T>('SELECT id, user_id, role, created_at, expires_at, last_used_at, ended_at, reads_all FROM connector_grants WHERE id = ?', params);
+  return db.get<T>('SELECT id, user_id, role, created_at, expires_at, last_used_at, ended_at, reads_all, writes FROM connector_grants WHERE id = ?', params);
 }
 export function listConnectorGrantsOpenByUserId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
-  return db.all<T>('SELECT id, created_at, expires_at, last_used_at, reads_all FROM connector_grants ' +
+  return db.all<T>('SELECT id, created_at, expires_at, last_used_at, reads_all, writes FROM connector_grants ' +
     'WHERE user_id = ? AND ended_at IS NULL AND expires_at > ? ORDER BY created_at DESC', params);
 }
 export function updateConnectorGrantLastUsedById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
@@ -650,4 +650,31 @@ export function updateConnectorKeyUsed(db: Db, params: readonly Param[] = []): {
 }
 export function deleteConnectorKeysExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('DELETE FROM connector_keys WHERE expires_at < ?', params);
+}
+
+// connector_changes (Phase 168, src/core/connector-changes.ts)
+export function updateConnectorGrantWritesById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_grants SET writes = ? WHERE id = ?', params);
+}
+export function insertConnectorChange(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_changes (id, grant_id, level, change, expires_at) VALUES (?, ?, ?, ?, ?)', params);
+}
+export function getConnectorChangeById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT id, grant_id, level, change, expires_at FROM connector_changes WHERE id = ?', params);
+}
+export function getConnectorChangesCountByGrantId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT COUNT(*) AS n FROM connector_changes WHERE grant_id = ?', params);
+}
+export function listConnectorChangesByUserId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return db.all<T>('SELECT c.id, c.grant_id, c.level, c.change, c.expires_at FROM connector_changes c JOIN connector_grants g ON g.id = c.grant_id ' +
+    'WHERE g.user_id = ? AND c.expires_at > ? ORDER BY c.expires_at', params);
+}
+export function deleteConnectorChangeById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_changes WHERE id = ?', params);
+}
+export function deleteConnectorChangesByGrantId(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_changes WHERE grant_id = ?', params);
+}
+export function deleteConnectorChangesExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_changes WHERE expires_at <= ?', params);
 }
