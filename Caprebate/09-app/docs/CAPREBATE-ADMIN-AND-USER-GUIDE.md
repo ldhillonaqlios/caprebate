@@ -871,6 +871,9 @@ value, a "Takes effect" date and "Where it comes from".
 its key is there, but never shows the key. It says if the service is on, what its switch is called, and when it was
 last used. It also says what the service still waits on. Nothing on this page changes anything.
 
+"On" means the service can run. If a service is turned on but its key is missing, the row says Off and "Waiting for its key".
+The test website never uses the WhatsApp keys. So you cannot save them on Home's Admin tab there.
+
 **The Rules page shows every rule in force.** Go to **Settings**, then **Rules** (Address: `/staff/rules`). Only
 Admin can open it. Each row is one rule. It says what the rule does and if it is on. It gives its version and the date
 it began. It says who must approve it. The page also shows the version of the claim calculator. Nothing on this page

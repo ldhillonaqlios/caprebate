@@ -14706,6 +14706,29 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 170 — the outside services allowed again on the test website (23 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir, looking at the Connections page: "why are so many cap rebate API on not set", then "all API's should be on the website and turned on". The risk was put in chat (real emails, paid lookups, part of the 16 November lockdown undone), then "Start the phase". Not on the run sheet beforehand: asked for in chat. Board item 13861758739.
+
+**What changed.**
+- **The test website's list of keys** (`api/index.mjs`, `TEST_DEPLOY_KEYS`). Phase 161n1a refused every key that reaches a real person or spends money (ITRoadway's second review, H-01 and M-07). It now reads those for IONOS email and mailbox, the reply timer, Didit, Zoom, Homedata and Claude. WhatsApp stays refused. The sign-in half of 161n1a is unchanged: the second step, the locked invented logins, no shared password.
+- **Claude reads uploaded documents on the test website only** (`claudeSwitchesHere`, `src/integrations/connectors/claude.ts`). The live website is on Vercel too, so `CAPREBATE_PRODUCTION=1` is asked first and keeps it off there. Whole scanned pages stay off: Word question 193 is still the data protection officer's.
+- **A gap closed.** A key saved on Home's Admin tab got past the refused list. The website now carries the list itself (`App.refusedKeys`): a refused key saved there is not used, and cannot be saved.
+- **"On" means it can run.** The Connections page said On beside "Not set". It now says Off, "Waiting for its key". Optional keys say so.
+- The outbox page and the start-up log say whether emails are really sent.
+
+**Checks, run on the Mac in a clean checkout.** Every part of `npm run check`, run side by side, each exit 0: the dependency audit, every lint, the type check, and 4,382 tests: 4,376 pass, 0 fail, 6 skipped. The Connections page was looked at 1300 and 500 pixels wide. No engine change, so no regression totals.
+
+**Not done, and where it went.**
+- **No key has been set and no service called.** Lakhbir sets the keys in the `caprebate-test` project on Vercel, ticked for Production only, after the merge. Each service is then tried once.
+- **ITRoadway should be told**: this goes back on part of what was built for their H-01 and M-07. Use invented clients with our own email addresses only; the privacy notice is not in force.
+- Google Analytics (dropped 4 October), virus scanning (no service chosen) and land boundaries (needs a server that keeps files) are still off.
+- The Connections table runs a little past the right edge at 1300 pixels. It did before this phase. For the next sweep.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 169 — a clear-out that leaves the test website empty (22 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir: "are you able to remove all fake data which is in cap rebate", then, asked what for, "A clean test site". Not on the run sheet beforehand: asked for in chat. Board item 13852955122.

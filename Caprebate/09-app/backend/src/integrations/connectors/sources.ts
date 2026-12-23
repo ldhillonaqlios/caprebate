@@ -350,7 +350,8 @@ export const CALL_POLICIES: Readonly<Record<string, CallPolicy>> = Object.freeze
        as the document reader and the director signed, as relayed by the owner in the chat with Claude:
        "Yes, for testing". Invented documents only. This opens the transfer and nothing else: both reading switches
        (src/integrations/connectors/claude.ts, CLAUDE_SWITCHES) stay OFF, and ANTHROPIC_API_KEY is in the key file only, not in
-       Vercel and not in TEST_DEPLOY_KEYS, so the test website reads nothing. To be confirmed before real clients. */
+       Vercel and not in TEST_DEPLOY_KEYS, so the test website reads nothing. To be confirmed before real clients.
+       PHASE 170 (23 December 2026): the test website now reads documents (claude.ts, claudeSwitchesHere). Invented documents only, as approved. */
     service_id: 'CLAUDE_DOCUMENTS', register_source: null,
     base_url: 'https://api.anthropic.com', region: 'US', international_transfer_approved: true,
     rate: { limit: 50, window_ms: 60 * 1000 }, rate_basis: 'depends on the account tier; cautious',

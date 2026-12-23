@@ -662,8 +662,9 @@ WHERE EVERYTHING LIVES - Caprebate/00-START-HERE/hub/, committed to git
   step (an authenticator app or an email code); a client may; a new account
   gets a temporary password shown once (7 days). login() itself refuses
   while a step is left. createApp(..., { twoFactor: 'off' }) is for the older
-  test files and tools/payload-proof.ts ONLY - never src/ or api/. On the
-  test website emails are not sent, so use the authenticator app there.
+  test files and tools/payload-proof.ts ONLY - never src/ or api/. The
+  test website sends real email again since Phase 170 (23 Dec 2026), once
+  its IONOS keys are set.
   SINCE 16 NOV 2026 (Phase 161n1a, ITRoadway's second review H-01): the
   test website's policy is STAFF, like the live one - every staff login
   gives the second step, the invented ones included (TEST_WEBSITE_TWO_FACTOR
@@ -675,7 +676,7 @@ WHERE EVERYTHING LIVES - Caprebate/00-START-HERE/hub/, committed to git
   first-admin --email ... --name ..." (temporary password shown once on his
   screen, against the test website's database with CAPREBATE_DB_URL and
   CAPREBATE_DB_TOKEN set for the run); he makes one login per tester in
-  Admin > Users. Emails are never sent there: Admin reads them at
+  Admin > Users. Admin also reads every email, sent or not, at
   /staff/dev-outbox (demo and test website only; refused on the live start).
   Proved in test/core/invented-logins.test.ts and
   test/core/test-website-locked.test.ts. A sign-in step

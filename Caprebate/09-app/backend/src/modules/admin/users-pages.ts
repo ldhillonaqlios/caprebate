@@ -46,15 +46,15 @@ export function stoppedAddressesPage(actor: Actor, rows: readonly S.StoppedAddre
 }
 
 /**
- * PHASE 161n1a (L-06): THE OUTBOX PAGE, on the demo and the test website only. Nothing is emailed there, so a person
+ * PHASE 161n1a (L-06): THE OUTBOX PAGE, on the demo and the test website only. Where nothing is emailed, a person
  * signing up or signing in reads their link or code here, from Admin, and no log ever holds one.
  */
-export function devOutboxPage(actor: Actor, rows: readonly DevOutboxRow[], limit: number): string {
+export function devOutboxPage(actor: Actor, rows: readonly DevOutboxRow[], limit: number, sends: boolean): string {
   return page({
-    title: 'Emails saved, not sent', nav: nav(actor), wide: true,
+    title: sends ? 'Emails' : 'Emails saved, not sent', nav: nav(actor), wide: true,
     body: h`
-      <h1>Emails saved, not sent</h1>
-      <p class="help">This website sends no email. Each email it would have sent is kept here, newest first. You see the
+      <h1>${sends ? 'Emails' : 'Emails saved, not sent'}</h1>
+      <p class="help">${sends ? 'This website sends email to real addresses. Each email is kept here, sent or not, newest first.' : 'This website sends no email. Each email it would have sent is kept here, newest first.'} You see the
       last ${String(limit)}. Sign-in codes and the links in sign-up and reset emails are here too. Only a super admin can
       open this page. The live website does not have it.</p>
       ${rows.length === 0

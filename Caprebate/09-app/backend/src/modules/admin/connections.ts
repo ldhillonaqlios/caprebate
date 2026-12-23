@@ -127,7 +127,7 @@ export const CONNECTIONS: readonly Connection[] = Object.freeze([
     waits: 'The developer picks a scanning service. Then our data protection officer approves it.' },
   { id: 'CLAUDE_DOCUMENTS', name: 'Anthropic (reading documents)', does: 'Reads clients’ documents for the facts a claim needs.', owner: 'CLAUDE_DOCUMENTS', calls: ['CLAUDE_DOCUMENTS'],
     switch_name: 'CLAUDE_SWITCHES',
-    waits: 'Approved for testing (5 Oct 2026); its reading switches stay off and the key is not on the test website. For real clients: the privacy notice and the data protection officer’s retention answer.' },
+    waits: 'Approved for testing (5 Oct 2026); on for the test website (23 Dec 2026), invented documents only. Scanned pages stay off: the data protection officer decides those. For real clients: the privacy notice and the data protection officer’s retention answer.' },
   { id: 'GOOGLE_ANALYTICS', name: 'Google Analytics', does: 'Website visits, after consent.', owner: 'GOOGLE_ANALYTICS', calls: [],
     switch_name: 'GA4_MEASUREMENT_ID', waits: 'Dropped for now (the owner, 4 Oct 2026): the marketing team may pick it up later.' },
 ] satisfies readonly Connection[]);
@@ -145,6 +145,9 @@ export type ConnectionRow = {
   readonly last: { readonly at: string; readonly result: string; readonly status: number | null } | null;
   readonly file: { readonly imported_at: string; readonly kept: number; readonly skipped: number; readonly by: string | null; readonly this_month: boolean } | null;
 };
+
+/** Keys a service runs without: a default stands in for each (the mail ports, the Zoom host and plan). */
+const OPTIONAL_KEYS: readonly string[] = Object.freeze(['IONOS_SMTP_PORT', 'IONOS_IMAP_PORT', 'ZOOM_HOST_EMAIL', 'ZOOM_PLAN', 'WHATSAPP_TEMPLATE_LANGUAGE']);
 
 /** The newest CONNECTOR_CALLED row for each service, in one query. */
 function lastCalls(app: App): Map<string, { at: string; result: string; status: number | null }> {
@@ -185,7 +188,11 @@ export function connectionsView(app: App, actor: Actor): readonly ConnectionRow[
   return CONNECTIONS.map((c): ConnectionRow => {
     const keys = c.owner === null ? [] : SECRET_KEYS.filter((k) => k.owner === c.owner && k.retired === undefined)
       .map((k) => ({ name: k.name, present: app.secrets.forOwner(k.owner).has(k.name) }));
-    const st = c.on !== undefined ? c.on(app) : c.owner === null ? off('Not switched on.') : serviceOn(app, c.owner);
+    const sw = c.on !== undefined ? c.on(app) : c.owner === null ? off('Not switched on.') : serviceOn(app, c.owner);
+    /* PHASE 170: "On" MEANS IT CAN RUN. Until then a service switched on in the code with no key read "On" beside
+       "Not set", which the owner could make no sense of. */
+    const lacks = keys.filter((k) => !k.present && !OPTIONAL_KEYS.includes(k.name)).length;
+    const st = sw.on && lacks > 0 ? off(lacks === 1 ? 'Waiting for its key.' : 'Waiting for its keys.') : sw;
     const newest = c.calls.map((id) => calls.get(id)).filter((x) => x !== undefined).sort((a, b) => (a.at < b.at ? 1 : -1))[0] ?? lastMail(app, c.id);
     return { c, keys, on: st.on, why_off: st.why, use: st.on ? 'TESTING' : 'OFF', last: newest ?? null, file: c.file === undefined ? null : lastImport(app, c.file) };
   });
@@ -257,7 +264,7 @@ export function connectionsPage(app: App, actor: Actor, nav: Safe, done: string 
       <table class="stack dash-table conn-table"><thead><tr><th>Service</th><th>Key</th><th>Switched on</th><th>For</th><th>Last call</th><th>Waits on</th></tr></thead><tbody>${
         rows.map((r) => h`<tr id="conn-${r.c.id}">
           <td data-label="Service"><strong>${r.c.name}</strong><br><span class="help">${r.c.does}</span>${r.c.today === undefined ? raw('') : h`<p class="help conn-today">${r.c.today(app)}</p>`}${fileCell(r, now)}</td>
-          <td data-label="Key">${r.keys.length === 0 ? h`<span class="help">No key needed</span>` : h`<ul class="dash-list">${r.keys.map((k) => h`<li><code>${k.name}</code> <span class="chip ${k.present ? 'key-on' : 'key-off'}">${k.present ? 'There' : 'Not set'}</span></li>`)}</ul>`}</td>
+          <td data-label="Key">${r.keys.length === 0 ? h`<span class="help">No key needed</span>` : h`<ul class="dash-list">${r.keys.map((k) => h`<li><code>${k.name}</code> <span class="chip ${k.present ? 'key-on' : 'key-off'}">${k.present ? 'There' : OPTIONAL_KEYS.includes(k.name) ? 'Not set (optional)' : 'Not set'}</span></li>`)}</ul>`}</td>
           <td data-label="Switched on">${r.on ? h`<span class="chip key-on">On</span>` : h`<span class="chip key-idle">Off</span> <span class="help">${r.why_off}</span>`}<br><span class="help"><code>${r.c.switch_name}</code></span></td>
           <td data-label="For">${r.use === 'TESTING' ? 'Testing only' : 'Nothing yet'}</td>
           <td data-label="Last call">${r.last === null ? h`<span class="help">Never from here</span>` : `${localStamp(r.last.at, now)}: ${RESULT_WORDS[r.last.result] ?? r.last.result.toLowerCase()}${r.last.status === null ? '' : ` (${String(r.last.status)})`}`}</td>

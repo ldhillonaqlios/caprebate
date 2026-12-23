@@ -16,7 +16,7 @@ export { RateLimiter, liveTransport } from './connectors/http.ts';
 // Phase 161l2: the Claude client (the transport only; the claims read a document with it), the free registers and the
 // test lookups (the command line's smoke test, with the port the claims fill). Each imports nothing above the outside
 // services, so each loads here.
-export { CLAUDE_FALLBACK_BETA, CLAUDE_MAX_TOKENS, CLAUDE_MODEL, CLAUDE_SWITCHES, EXTRACTION_SYSTEM as CLAUDE_EXTRACTION_SYSTEM, PAGES_PER_CALL, SCANNED_PAGE_KINDS, SERVICE_ID as CLAUDE_SERVICE_ID, claudeAnswerText, claudeClient, claudeReadiness, readScannedPages, scannedPagesAllowedFor, whyClaudeFailed } from './connectors/claude.ts';
+export { CLAUDE_FALLBACK_BETA, CLAUDE_MAX_TOKENS, CLAUDE_MODEL, CLAUDE_SWITCHES, EXTRACTION_SYSTEM as CLAUDE_EXTRACTION_SYSTEM, PAGES_PER_CALL, SCANNED_PAGE_KINDS, SERVICE_ID as CLAUDE_SERVICE_ID, claudeAnswerText, claudeClient, claudeReadiness, claudeSwitchesHere, readScannedPages, scannedPagesAllowedFor, whyClaudeFailed } from './connectors/claude.ts';
 export { DERIVE_FIELD_OF, FREE_CONNECTORS, NOT_BUILT, runOrder } from './connectors/free-registers.ts';
 export { researchSubject } from './connectors/nations.ts';
 export { setTestLookupClaimsReader } from './connectors/test-lookup-claims.ts';

@@ -78,10 +78,11 @@
  */
 
 import Anthropic from '@anthropic-ai/sdk';
-import type { SecretStore } from '../../core/index.ts';
+import { isProduction, type SecretStore } from '../../core/index.ts';
 import { fetchThroughCallOutside, OutsideCallFailed, type CallDeps, type CallResult, type GateSnapshot } from './http.ts';
 import { CALL_POLICIES } from './sources.ts';
 import type { ExtractedPage, PageImage } from '../../shared/index.ts';
+import { onTestWebsite, type Env } from './place.ts';
 
 /** The model, from the claude-api skill. Never from memory. */
 export const CLAUDE_MODEL = 'claude-opus-5';
@@ -97,6 +98,19 @@ export const CLAUDE_MAX_TOKENS = 16_000;
  */
 export type ClaudeSwitches = { readonly DOCUMENT_READING: boolean; readonly SCANNED_PAGES: boolean };
 export const CLAUDE_SWITCHES: ClaudeSwitches = Object.freeze({ DOCUMENT_READING: false, SCANNED_PAGES: false });
+
+/**
+ * PHASE 170, 23 December 2026: READING ON FOR THE TEST WEBSITE ONLY. The owner, in the chat with Claude: "all API's should
+ * be on the website and turned on". The data protection officer approved the transfer for testing, invented documents only
+ * (sources.ts, CLAUDE_DOCUMENTS). SCANNED_PAGES IS NOT TURNED ON: whether a whole page may be sent before anyone's details
+ * are taken out is still that officer's question (Word question 193). The live website keeps CLAUDE_SWITCHES as it ships.
+ */
+export const TEST_WEBSITE_CLAUDE_SWITCHES: ClaudeSwitches = Object.freeze({ DOCUMENT_READING: true, SCANNED_PAGES: false });
+
+/** The switches for this copy. The live website is on Vercel too, so CAPREBATE_PRODUCTION=1 is asked first. */
+export function claudeSwitchesHere(env: Env = process.env): ClaudeSwitches {
+  return onTestWebsite(env) && !isProduction(env) ? TEST_WEBSITE_CLAUDE_SWITCHES : CLAUDE_SWITCHES;
+}
 
 export type ClaudeReadiness = { readonly state: 'READY' | 'NOT_CONFIGURED' | 'SWITCHED_OFF'; readonly why: string };
 

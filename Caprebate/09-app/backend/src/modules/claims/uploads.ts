@@ -30,7 +30,7 @@ import { freeGate, assertSignedEngagement } from './research.ts';
 import type { RateLimiter, Transport, GateSnapshot } from '../../integrations/index.ts';
 import { createHash } from 'node:crypto';
 import type { SecretStore } from '../../core/index.ts';
-import { CLAUDE_SWITCHES, claudeReadiness, readScannedPages, type ClaudeContext, type ClaudeSwitches } from '../../integrations/index.ts';
+import { claudeReadiness, claudeSwitchesHere, readScannedPages, type ClaudeContext, type ClaudeSwitches } from '../../integrations/index.ts';
 import { SCAN_REFUSED, type UploadScanner } from '../../integrations/index.ts';
 import { prepareClaudeModel, type ModelRead } from './document-reader-claude.ts';
 import type { EgressEntry } from './documents/document-pipeline.ts';
@@ -184,8 +184,8 @@ export type UploadDeps = {
  * THE ONE PLACE A ROUTE BUILDS A READER, so the two upload routes cannot drift apart. It is handed the
  * process's own key store and transport and reads the gates as they stand, for the audit row and for nothing else.
  *
- * Passing this does NOT switch reading on. `CLAUDE_SWITCHES.DOCUMENT_READING` is false, so every upload that goes
- * through here behaves exactly as it did before this phase.
+ * Passing this does NOT switch reading on. `claudeSwitchesHere()` does: on for the test website (Phase 170), and as
+ * CLAUDE_SWITCHES ships, off, everywhere else.
  */
 export function readerFor(
   app: { db: Db; secrets: SecretStore; outside: Transport },
@@ -197,7 +197,7 @@ export function readerFor(
     gate: {
       free_gate_open: freeGate().open,
       engagement_signed: assertSignedEngagement(app.db, business_id).signed,
-      switched_on: CLAUDE_SWITCHES.DOCUMENT_READING,
+      switched_on: claudeSwitchesHere().DOCUMENT_READING,
     },
   };
 }
@@ -206,7 +206,7 @@ export function readerFor(
 export type UploadReading = {
   readonly transport: Transport;
   readonly secrets: SecretStore;
-  /** CLAUDE_SWITCHES unless a test passes its own. */
+  /** This copy's switches (claudeSwitchesHere) unless a test passes its own. */
   readonly switches?: ClaudeSwitches;
   readonly limiter?: RateLimiter;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -255,7 +255,7 @@ function readingContext(d: UploadDeps): ClaudeContext | null {
       ...(r.policy_override === undefined ? {} : { policy_override: r.policy_override }),
     },
     secrets: r.secrets,
-    switches: r.switches ?? CLAUDE_SWITCHES,
+    switches: r.switches ?? claudeSwitchesHere(),
     actor_id: d.actor,
     actor_role: r.actor_role ?? null,
     claim_id: null,
@@ -277,7 +277,7 @@ function audit_of(d: UploadDeps): AuditLog {
 function scanReaderFrom(d: UploadDeps): UploadDeps['scan_reader'] {
   if (d.scan_reader !== undefined) return d.scan_reader;
   if (d.reading === undefined || d.audit === undefined) return undefined;
-  const switches = d.reading.switches ?? CLAUDE_SWITCHES;
+  const switches = d.reading.switches ?? claudeSwitchesHere();
   if (switches.SCANNED_PAGES !== true) return undefined;
   const ctx = readingContext(d);
   if (ctx === null) return undefined;
@@ -545,7 +545,7 @@ async function readAndClaim(d: UploadDeps, deps: UploadHandlerDeps, job: UploadJ
   if (d.audit === undefined) {
     return NOTHING('NOT_WIRED', 'nothing was read: a reading is written down or it does not happen, and this upload has no audit log');
   }
-  const ready = claudeReadiness('DOCUMENT_READING', d.reading.secrets, d.reading.switches ?? CLAUDE_SWITCHES);
+  const ready = claudeReadiness('DOCUMENT_READING', d.reading.secrets, d.reading.switches ?? claudeSwitchesHere());
   if (ready.state !== 'READY') return NOTHING(ready.state === 'SWITCHED_OFF' ? 'SWITCHED_OFF' : 'NOT_CONFIGURED', `nothing was read: ${ready.why}`);
 
   const type = job.doc_type;
