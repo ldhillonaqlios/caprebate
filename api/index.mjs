@@ -23,10 +23,10 @@
  *   - no shared password: the invented seed logins are locked at every start (lockSeedLogins) and cannot sign in;
  *     Lakhbir's own Admin login is made once with `node src/app/cli.ts first-admin`, and he makes one login per tester
  *     in Admin > Users. CAPREBATE_TEST_PASSWORD is read no more;
- *   - no real outside service: TEST_DEPLOY_KEYS holds only keys that reach no real person (the free registers, the
- *     authenticator seal, the contact form's check). Email, Didit, WhatsApp, Zoom, Homedata and the mailbox reader are
- *     never read here (TEST_WEBSITE_REFUSED_KEYS); a start that finds one set says its NAME, so it can be deleted;
- *   - every email stays in the outbox, never sent, and Admin reads it at /staff/dev-outbox (devOutbox), never a log.
+ *   - only the keys named in TEST_DEPLOY_KEYS are read. SINCE PHASE 170 (23 December 2026) that includes email, Didit,
+ *     Zoom, Homedata and Claude, on the owner's word; WhatsApp stays refused (TEST_WEBSITE_REFUSED_KEYS), and a start that
+ *     finds a refused key set says its NAME, so it can be deleted;
+ *   - every email is in the outbox, sent or not, and Admin reads it at /staff/dev-outbox (devOutbox), never a log.
  *
  * The code runs as TypeScript directly, as it does everywhere else (Node 24 strips the types).
  */
@@ -54,7 +54,7 @@ async function build() {
     // PHASE 161n1a (H-01): every staff login gives the second step here, as on the live website. The exemption the
     // invented logins had from 29 Sep 2026 is gone from the code (src/core/auth.ts).
     twoFactor: TEST_WEBSITE_TWO_FACTOR,
-    // PHASE 161n1a (L-06): the emails the test website saves are read by Admin at /staff/dev-outbox, never in a log.
+    // PHASE 161n1a (L-06): the emails the test website saves or sends are read by Admin at /staff/dev-outbox, never in a log.
     // This file and the demo only; the live website refuses it (src/app/server.ts, devOutbox).
     devOutbox: true,
     // 4 OCTOBER 2026 (Phase 153c, Word question 219): uploads are kept on the test website only - invented files - for
@@ -78,7 +78,7 @@ async function build() {
   // 29 SEPTEMBER 2026: the same reason, on the page that says the records are in memory - so nobody has to read the log.
   if (!opened.lasting) made.app.storageWhy = opened.why;
   console.log(`test deployment: ${documentsWhy(docs, opened.lasting)}`);
-  // PHASE 161n1a: the invented logins locked, and only the keys that reach no real person read (names only in the log).
+  // PHASE 161n1a: the invented logins locked, and only the keys in TEST_DEPLOY_KEYS read (names only in the log).
   const t161 = await configureTestDeploy(made, process.env);
   console.log(`test deployment: ${t161.why}`);
   if (t161.refused_set.length > 0) console.log(`test deployment: set in this project's settings and NOT read (delete them): ${t161.refused_set.join(', ')}`);
@@ -93,8 +93,7 @@ async function build() {
   // 4 OCTOBER 2026 (Phase 153c): whether uploaded files are kept, and if not why (the key's name only, never its value).
   const { sealKeyFromEnv } = await import('../Caprebate/09-app/backend/src/shared/originals.ts');
   console.log(`test deployment: uploaded files ${sealKeyFromEnv() === null ? 'are NOT kept - CAPREBATE_ORIGINALS_KEY is not set in the settings' : 'are kept for 7 years, sealed'}`);
-  // PHASE 154a1 (line 10), 4 October 2026: the function log is no place for an email. (Since Phase 161n1a no email is
-  // sent from here at all: the sending login is never read, so every email stays in the outbox.) This used to print every new outbox email - address, subject
+  // PHASE 154a1 (line 10), 4 October 2026: the function log is no place for an email. This used to print every new outbox email - address, subject
   // and body, sign-up links included - against the spec's "no personal data in logs". It now says how many, of which
   // kinds, and how many were sent: never an address, a subject or a body.
   const shown = new Set();
@@ -131,29 +130,40 @@ export function outboxLogLine(rows) {
 export const TEST_WEBSITE_TWO_FACTOR = 'staff';
 
 /**
- * PHASE 161n1a (H-01 and M-07): THE ONLY KEYS THE TEST WEBSITE READS, each one that reaches no real person. A key is read
- * when it is set in the project's settings AND its name is here. Nothing else in the settings is read.
+ * THE ONLY KEYS THE TEST WEBSITE READS. A key is read when it is set in the project's settings AND its name is here.
+ * Nothing else in the settings is read.
  *   CAPREBATE_MFA_KEY                     seals each tester's authenticator app secret (src/core/mfa-seal.ts)
  *   COMPANIES_HOUSE_API_KEY, EPC_API_TOKEN, CQC_SUBSCRIPTION_KEY, OS_DATA_HUB_API_KEY
  *                                         the free public registers, looked up for the invented clients
  *   TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY   the public contact form's check against robots (Cloudflare)
+ *
+ * PHASE 170, 23 December 2026 (the owner, in the chat with Claude: "all API's should be on the website and turned on",
+ * then "Start the phase" once the risk was put to him). From Phase 161n1a (ITRoadway's second review, H-01 and M-07) until
+ * then the ones below were refused here. EACH ONE REACHES A REAL PERSON OR SPENDS MONEY, so the test website is for
+ * invented clients whose email addresses are our own:
+ *   IONOS_SMTP_*, IONOS_IMAP_*, REPLY_TIMER_TOKEN   email from contact@caprebate.co.uk, and its replies read
+ *   DIDIT_*                               the online identity check
+ *   ZOOM_*                                video calls on our account
+ *   HOMEDATA_API_KEY                      the address box and the paid lookups
+ *   ANTHROPIC_API_KEY                     reading uploaded documents (src/integrations/connectors/claude.ts, claudeSwitchesHere)
+ * What 161n1a did about who may sign in is unchanged: the second step, the locked invented logins, no shared password.
  */
 export const TEST_DEPLOY_KEYS = Object.freeze(['CAPREBATE_MFA_KEY', 'COMPANIES_HOUSE_API_KEY', 'EPC_API_TOKEN', 'CQC_SUBSCRIPTION_KEY',
-  'OS_DATA_HUB_API_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']);
+  'OS_DATA_HUB_API_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY',
+  'IONOS_SMTP_HOST', 'IONOS_SMTP_PORT', 'IONOS_SMTP_USER', 'IONOS_SMTP_PASSWORD',
+  'IONOS_IMAP_HOST', 'IONOS_IMAP_PORT', 'IONOS_IMAP_USER', 'IONOS_IMAP_PASSWORD', 'REPLY_TIMER_TOKEN',
+  'DIDIT_API_KEY', 'DIDIT_WEBHOOK_SECRET', 'DIDIT_WORKFLOW_ID',
+  'ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'ZOOM_SDK_CLIENT_ID', 'ZOOM_SDK_CLIENT_SECRET', 'ZOOM_HOST_EMAIL', 'ZOOM_PLAN',
+  'HOMEDATA_API_KEY', 'ANTHROPIC_API_KEY']);
 
 /**
- * PHASE 161n1a (H-01 and M-07): NEVER READ ON THE TEST WEBSITE, whatever its settings hold. Each one reaches a real
- * person or spends money: email from contact@caprebate.co.uk and the mailbox it reads, Didit's identity checks, WhatsApp,
- * Zoom, Homedata's paid lookups and the outside timer that wakes the mailbox reader. A start that finds one set prints
- * its NAME (never its value) so it is deleted from the test project, and Lakhbir changes it at its provider.
+ * NEVER READ ON THE TEST WEBSITE, whatever its settings hold, and (since Phase 170) never from a key saved on Home's
+ * Admin tab either: until then a key saved there got past this list (src/modules/admin/saved-keys.ts, refusedKeys).
+ * WhatsApp is off on purpose: staff export a chat and add it by hand. A start that finds one set prints its NAME (never
+ * its value) so it is deleted from the test project.
  */
 export const TEST_WEBSITE_REFUSED_KEYS = Object.freeze([
-  'IONOS_SMTP_HOST', 'IONOS_SMTP_PORT', 'IONOS_SMTP_USER', 'IONOS_SMTP_PASSWORD',
-  'IONOS_IMAP_HOST', 'IONOS_IMAP_PORT', 'IONOS_IMAP_USER', 'IONOS_IMAP_PASSWORD',
-  'DIDIT_API_KEY', 'DIDIT_WEBHOOK_SECRET', 'DIDIT_WORKFLOW_ID',
   'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_OPENING_TEMPLATE', 'WHATSAPP_TEMPLATE_LANGUAGE',
-  'ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'ZOOM_SDK_CLIENT_ID', 'ZOOM_SDK_CLIENT_SECRET', 'ZOOM_HOST_EMAIL', 'ZOOM_PLAN',
-  'HOMEDATA_API_KEY', 'REPLY_TIMER_TOKEN',
   // Read no more since Phase 161n1a: it was the one password every invented login shared.
   'CAPREBATE_TEST_PASSWORD']);
 
@@ -188,13 +198,17 @@ export async function configureTestDeploy(made, env) {
   made.app.secrets = secretsFromEnvironment(env, TEST_DEPLOY_KEYS);
   // Every screen that asks the process for a key reads these same settings, and so finds no email login.
   useProcessSecrets(made.app.secrets);
+  // PHASE 170: a refused key saved on Home's Admin tab is not used either.
+  made.app.refusedKeys = TEST_WEBSITE_REFUSED_KEYS;
+  const { EMAIL_SENDING, sendingOn, smtpLoginFromKeyFile } = await import('../Caprebate/09-app/backend/src/integrations/index.ts');
+  const emails = sendingOn(EMAIL_SENDING, smtpLoginFromKeyFile(made.app.secrets));
   const set = (k) => (env[k] ?? '').trim() !== '';
   const loaded = TEST_DEPLOY_KEYS.filter(set);
   const refusedSet = TEST_WEBSITE_REFUSED_KEYS.filter(set);
   const people = made.app.db.get("SELECT COUNT(*) AS n FROM users WHERE disabled_at IS NULL")?.n ?? 0;
   return {
     seed_logins_locked: locked, keys_loaded: loaded, refused_set: refusedSet,
-    why: `the invented logins cannot sign in${locked > 0 ? ` (${locked} locked now)` : ''}; ${people} login${Number(people) === 1 ? '' : 's'} can; keys read: ${loaded.join(', ') || 'none'}; no email is sent, every one stays in the outbox (Admin: /staff/dev-outbox)`,
+    why: `the invented logins cannot sign in${locked > 0 ? ` (${locked} locked now)` : ''}; ${people} login${Number(people) === 1 ? '' : 's'} can; keys read: ${loaded.join(', ') || 'none'}; ${emails ? 'emails ARE SENT to real addresses' : 'no email is sent, every one stays in the outbox'} (Admin: /staff/dev-outbox)`,
   };
 }
 

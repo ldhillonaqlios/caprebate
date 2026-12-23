@@ -9,7 +9,7 @@
  */
 import { authorise, clearPhoto, html, issueTemporaryPassword, opens, photoFor, redirect, resetTwoFactor, temporaryPassword, temporaryUntil, type StaffRequest, type WebResult } from '../../core/index.ts';
 import { page } from '../../shared/index.ts';
-import { DEV_OUTBOX_LIMIT, devOutboxRows } from '../../integrations/index.ts';
+import { DEV_OUTBOX_LIMIT, EMAIL_SENDING, devOutboxRows, mailWhere, sendingOn, smtpLoginFromKeyFile } from '../../integrations/index.ts';
 import { settingsBody, settingsTiles } from './admin-tiles.ts';
 import { handleConfiguration } from './configuration-pages.ts';
 import { handleConnections } from './connections.ts';
@@ -39,7 +39,8 @@ export async function adminDevOutbox(w: StaffRequest): Promise<WebResult | undef
   const { d, res, path, method, actor } = w;
   if (path !== '/staff/dev-outbox' || method !== 'GET' || d.app.devOutbox !== true) return undefined;
   authorise(actor, 'dev_outbox.read', { type: 'configuration', id: 'dev-outbox' });
-  html(res, 200, devOutboxPage(actor, devOutboxRows(d.app.db, DEV_OUTBOX_LIMIT), DEV_OUTBOX_LIMIT)); return 'handled';
+  html(res, 200, devOutboxPage(actor, devOutboxRows(d.app.db, DEV_OUTBOX_LIMIT), DEV_OUTBOX_LIMIT,
+    sendingOn(EMAIL_SENDING, smtpLoginFromKeyFile(d.app.secrets), mailWhere(d.app)))); return 'handled';
 }
 
 /** Every outside service on one page, and the care regulators' lists (Admin). */

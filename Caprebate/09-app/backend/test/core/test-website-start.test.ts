@@ -117,7 +117,7 @@ describe('151e line 2 · the test website shows no file of ours (Word question 2
   });
 });
 
-describe('151e line 3, and 161n1a · the test website\'s keys: from its settings, and never one that reaches a real person', () => {
+describe('151e line 3, and 161n1a · and 170 · the test website\'s keys: from its settings, and only the names on its list', () => {
   test('secretsFromEnvironment reads the names it is given and nothing else, and ignores an empty one', () => {
     const s = secretsFromEnvironment({ ...DIDIT_ENV, ANTHROPIC_API_KEY: 'x', DIDIT_WORKFLOW_ID: '' }, ['DIDIT_API_KEY', 'DIDIT_WEBHOOK_SECRET', 'DIDIT_WORKFLOW_ID']);
     const mine = s.forOwner('DIDIT_IDV');
@@ -128,14 +128,15 @@ describe('151e line 3, and 161n1a · the test website\'s keys: from its settings
   });
 
   /* PHASE 161n1a, 16 Nov 2026 (ITRoadway's second review, H-01 and M-07): until then the test password unlocked real keys
-     (Didit, email, WhatsApp, Zoom, Homedata, the timer). Now no setting unlocks them: the test website reads none. */
-  test('with every real-service key in the settings, the test website reads none of them, and names each one to delete', async () => {
+     (Didit, email, WhatsApp, Zoom, Homedata, the timer); 161n1a then read none of them. PHASE 170, 23 Dec 2026, on the
+     owner's word: all but WhatsApp are read again, with Claude's. */
+  test('with every key in the settings, the test website reads the six services\' keys, refuses WhatsApp\'s, and names each refused one to delete', async () => {
     const { configureTestDeploy, TEST_DEPLOY_KEYS, TEST_WEBSITE_REFUSED_KEYS } = await entry();
     const made = await made151e();
     try {
-      const all: Record<string, string> = { ANTHROPIC_API_KEY: 'must-not-load', CAPREBATE_TEST_PASSWORD: 'an-invented-test-password-161n1a' };
+      const all: Record<string, string> = { CAPREBATE_TEST_PASSWORD: 'an-invented-test-password-161n1a' };
       for (const k of [...TEST_DEPLOY_KEYS, ...TEST_WEBSITE_REFUSED_KEYS]) all[k] ??= `invented-value-161n1a-${k.toLowerCase()}`;
-      Object.assign(all, DIDIT_ENV, { CAPREBATE_MFA_KEY: rb151e(32).toString('base64') });
+      Object.assign(all, DIDIT_ENV, { IONOS_SMTP_HOST: 'smtp.ionos.co.uk', IONOS_SMTP_PORT: '465', IONOS_IMAP_HOST: 'imap.ionos.co.uk', IONOS_IMAP_PORT: '993',  CAPREBATE_MFA_KEY: rb151e(32).toString('base64') });
       const r = await configureTestDeploy(made, all);
       assert.deepEqual([...r.keys_loaded].sort(), [...TEST_DEPLOY_KEYS].sort());
       assert.deepEqual([...r.refused_set].sort(), [...TEST_WEBSITE_REFUSED_KEYS].sort());
@@ -143,21 +144,26 @@ describe('151e line 3, and 161n1a · the test website\'s keys: from its settings
         assert.ok(!made.app.secrets.names().includes(k), `${k} was read on the test website`);
         assert.ok(!r.why.includes(all[k] ?? '\u0000'), `${k}'s value reached the log line`);
       }
-      assert.notDeepEqual(identityCheckMissing(IDENTITY_CHECK, made.app.secrets), [], 'Didit\'s keys were read');
+      assert.deepEqual(identityCheckMissing(IDENTITY_CHECK, made.app.secrets), [], 'Didit\'s keys were not read');
+      assert.match(r.why, /emails ARE SENT to real addresses/, 'the log does not say that email goes out');
       const { smtpLoginFromKeyFile, imapLoginFromKeyFile } = await import('../../src/integrations/index.ts');
-      assert.equal(smtpLoginFromKeyFile(made.app.secrets), null, 'the sending login was read: email would go out');
-      assert.equal(imapLoginFromKeyFile(made.app.secrets), null, 'the mailbox login was read');
-      assert.equal(made.app.secrets.forOwner('CLAUDE_DOCUMENTS').has('ANTHROPIC_API_KEY'), false);
+      assert.notEqual(smtpLoginFromKeyFile(made.app.secrets), null, 'the sending login was not read');
+      assert.notEqual(imapLoginFromKeyFile(made.app.secrets), null, 'the mailbox login was not read');
+      assert.equal(made.app.secrets.forOwner('CLAUDE_DOCUMENTS').has('ANTHROPIC_API_KEY'), true);
     } finally { made.close(); }
   });
 
-  test('the keys it does read reach no real person, and the two lists never overlap', async () => {
+  test('the two lists are exactly these, never overlap, and no live-only key is read', async () => {
     const { TEST_DEPLOY_KEYS, TEST_WEBSITE_REFUSED_KEYS } = await entry();
-    assert.deepEqual([...TEST_DEPLOY_KEYS].sort(), ['CAPREBATE_MFA_KEY', 'COMPANIES_HOUSE_API_KEY', 'CQC_SUBSCRIPTION_KEY', 'EPC_API_TOKEN', 'OS_DATA_HUB_API_KEY', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_SITE_KEY']);
+    assert.deepEqual([...TEST_DEPLOY_KEYS].sort(), ['ANTHROPIC_API_KEY', 'CAPREBATE_MFA_KEY', 'COMPANIES_HOUSE_API_KEY', 'CQC_SUBSCRIPTION_KEY',
+      'DIDIT_API_KEY', 'DIDIT_WEBHOOK_SECRET', 'DIDIT_WORKFLOW_ID', 'EPC_API_TOKEN', 'HOMEDATA_API_KEY',
+      'IONOS_IMAP_HOST', 'IONOS_IMAP_PASSWORD', 'IONOS_IMAP_PORT', 'IONOS_IMAP_USER', 'IONOS_SMTP_HOST', 'IONOS_SMTP_PASSWORD', 'IONOS_SMTP_PORT', 'IONOS_SMTP_USER',
+      'OS_DATA_HUB_API_KEY', 'REPLY_TIMER_TOKEN', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_SITE_KEY',
+      'ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'ZOOM_HOST_EMAIL', 'ZOOM_PLAN', 'ZOOM_SDK_CLIENT_ID', 'ZOOM_SDK_CLIENT_SECRET']);
     assert.deepEqual(TEST_DEPLOY_KEYS.filter((k) => TEST_WEBSITE_REFUSED_KEYS.includes(k)), []);
-    for (const prefix of ['IONOS_', 'DIDIT_', 'WHATSAPP_', 'ZOOM_', 'HOMEDATA_', 'REPLY_TIMER']) {
+    assert.ok(TEST_WEBSITE_REFUSED_KEYS.some((k) => k.startsWith('WHATSAPP_')), 'no WhatsApp key is named for deletion');
+    for (const prefix of ['WHATSAPP_', 'CRON_', 'BACKUP_', 'CAPREBATE_BACKUP', 'CAPREBATE_UPLOAD_LINK']) {
       assert.ok(!TEST_DEPLOY_KEYS.some((k) => k.startsWith(prefix)), `a ${prefix} key is read on the test website`);
-      assert.ok(TEST_WEBSITE_REFUSED_KEYS.some((k) => k.startsWith(prefix)), `no ${prefix} key is named for deletion`);
     }
   });
 

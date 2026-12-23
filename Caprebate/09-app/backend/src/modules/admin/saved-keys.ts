@@ -28,7 +28,7 @@ import { INBOUND_EMAIL } from '../../integrations/index.ts';
 import { IDENTITY_CHECK } from '../../integrations/index.ts';
 import { COMPANY_SEARCH } from '../../integrations/index.ts';
 import { lookupsWaivedHere, switchedOn, switchesHere } from '../../integrations/index.ts';
-import { CLAUDE_SWITCHES } from '../../integrations/index.ts';
+import { claudeSwitchesHere } from '../../integrations/index.ts';
 import { whatsappMissing, zoomMissing } from '../../integrations/index.ts';
 import { turnstileWhy } from '../../integrations/index.ts';
 import { ga4MeasurementId } from '../../integrations/index.ts';
@@ -67,6 +67,12 @@ function open(key: Buffer, name: string, sealed: string): string | null {
   }
 }
 
+/** PHASE 170: a key this website never uses (App.refusedKeys), saved here or not. */
+function refused(app: App, name: string): boolean {
+  return app.refusedKeys?.includes(name) === true;
+}
+const REFUSED_WORDS = 'This website never uses this key, wherever it is set.';
+
 type Latest = { name: string; sealed: string | null; set_at: string; who: string | null };
 
 function latestRows(app: App): Latest[] {
@@ -92,7 +98,7 @@ export function refreshSavedKeys(app: App): void {
   const key = sealingKey(base);
   const over = new Map<string, string>();
   for (const r of latestRows(app)) {
-    if (r.sealed === null || key === null || !EDITABLE_KEYS.some((k) => k.name === r.name)) continue;
+    if (r.sealed === null || key === null || refused(app, r.name) || !EDITABLE_KEYS.some((k) => k.name === r.name)) continue;
     const v = open(key, r.name, r.sealed);
     if (v !== null) over.set(r.name, v);
   }
@@ -108,7 +114,7 @@ export function serviceOn(app: App, owner: SecretOwner): { on: boolean; why: str
   const st = app.secrets;
   const off = (why: string) => ({ on: false, why });
   switch (owner) {
-    case 'CLAUDE_DOCUMENTS': return Object.values(CLAUDE_SWITCHES).some((v) => v) ? { on: true, why: '' } : off('Reading documents with Claude is not switched on.');
+    case 'CLAUDE_DOCUMENTS': return Object.values(claudeSwitchesHere()).some((v) => v) ? { on: true, why: '' } : off('Reading documents with Claude is not switched on.');
     case 'COMPANIES_HOUSE': return COMPANY_SEARCH.enabled || switchedOn('CH_COMPANY') ? { on: true, why: '' } : off('The Companies House search is not switched on.');
     case 'CQC': return switchedOn('CQC', switchesHere()) ? { on: true, why: '' } : off('The care regulator lookup is not switched on.');
     case 'EPC': return switchedOn('EPC', switchesHere()) ? { on: true, why: '' } : off('The energy certificate lookup is not switched on.');
@@ -140,6 +146,8 @@ export type KeyRow = {
   readonly state: 'NOT_SET' | 'ACTIVE' | 'SET_OFF';
   /** For amber: what is off, in words. */
   readonly why_off: string | null;
+  /** True where this website never uses the key (App.refusedKeys): nothing can be saved for it. */
+  readonly refused: boolean;
 };
 
 export type KeysView = { readonly rows: readonly KeyRow[]; readonly can_save: boolean; readonly why_not: string | null };
@@ -154,7 +162,8 @@ export function keysView(app: App, actor: Actor): KeysView {
   const rows = EDITABLE_KEYS.map((k): KeyRow => {
     const l = latest.get(k.name);
     const inBase = base.forOwner(k.owner).has(k.name);
-    const svc = serviceOn(app, k.owner);
+    const never = refused(app, k.name);
+    const svc = never ? { on: false, why: REFUSED_WORDS } : serviceOn(app, k.owner);
     const lit = (from: KeyRow['from']): Pick<KeyRow, 'state' | 'why_off'> =>
       from === 'NOT_SET' ? { state: 'NOT_SET', why_off: null }
         : from === 'UNREADABLE' ? { state: 'SET_OFF', why_off: 'Saved here, but this server cannot open it: save it again.' }
@@ -162,10 +171,10 @@ export function keysView(app: App, actor: Actor): KeysView {
     if (l !== undefined && l.sealed !== null) {
       const readable = key !== null && open(key, k.name, l.sealed) !== null;
       const from = readable ? 'SAVED' : 'UNREADABLE';
-      return { name: k.name, what: k.what, secret: k.secret, from, saved: `${localStamp(l.set_at, now)}${l.who === null || l.who === undefined ? '' : `, by ${l.who}`}`, ...lit(from) };
+      return { name: k.name, what: k.what, secret: k.secret, from, saved: `${localStamp(l.set_at, now)}${l.who === null || l.who === undefined ? '' : `, by ${l.who}`}`, ...lit(from), refused: never };
     }
     const from = inBase ? 'FILE' : 'NOT_SET';
-    return { name: k.name, what: k.what, secret: k.secret, from, saved: null, ...lit(from) };
+    return { name: k.name, what: k.what, secret: k.secret, from, saved: null, ...lit(from), refused: never };
   });
   return { rows, can_save: key !== null, why_not: key === null ? `Keys cannot be saved here until ${MFA_KEY_NAME} is set in the key file or the website’s settings: it is what seals them.` : null };
 }
@@ -182,6 +191,7 @@ export async function saveKey(app: App, actor: Actor, name: string, value: strin
   if (actor.role !== 'ADMIN') return { ok: false, why: 'Only Admin can change a key.' };
   const k = EDITABLE_KEYS.find((x) => x.name === name);
   if (k === undefined) return { ok: false, why: 'That is not a key that can be changed here.' };
+  if (value !== null && refused(app, name)) return { ok: false, why: `${REFUSED_WORDS} Nothing was saved.` };
   if (!(await passwordHolds(app, actor, password))) return { ok: false, why: 'That is not the password you sign in to this site with. Nothing was saved.' };
   const base = baseOf(app as Holder);
   const key = sealingKey(base);

@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { CALL_POLICIES } from '../../src/integrations/connectors/sources.ts';
 import { TEST_WEBSITE_LOOKUPS } from '../../src/integrations/connectors/registers.ts';
-import { CLAUDE_SWITCHES } from '../../src/integrations/connectors/claude.ts';
+import { CLAUDE_SWITCHES, claudeSwitchesHere } from '../../src/integrations/connectors/claude.ts';
 import { secretsFromValues, forgetRegisteredSecretsForTest } from '../../src/core/secrets.ts';
 import { fixtureTransport, type Fixture } from '../../src/integrations/connectors/http.ts';
 import * as L from '../../src/integrations/connectors/test-lookups.ts';
@@ -34,16 +34,20 @@ import { startHarness, type Harness } from '../ui-tidy-harness.ts';
  * ================================================================== */
 
 describe('the records of what Lakhbir said', () => {
-  test('the Claude API transfer is approved for testing, with who and when beside it; both reading switches still ship off', () => {
+  test('the Claude API transfer is approved for testing, with who and when beside it; both reading switches still ship off, and the test website alone reads documents', () => {
     assert.equal(CALL_POLICIES['CLAUDE_DOCUMENTS']?.international_transfer_approved, true);
     assert.deepEqual(CLAUDE_SWITCHES, { DOCUMENT_READING: false, SCANNED_PAGES: false });
     const src = readFileSync(join(import.meta.dirname, '..', '..', 'src', 'integrations', 'connectors', 'sources.ts'), 'utf8');
     // PHASE 161i1: the approver by role, not by name (names of people are out of the code's comments).
     assert.match(src, /Approved FOR TESTING on 5 October 2026 - the data protection officer/);
     assert.match(src, /"Yes, for testing"/);
-    // The key never reaches the test website: it is not one of the names the website reads.
+    // PHASE 170: the test website reads the key, and documents; never whole scanned pages; the live website neither.
+    const site = { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_URL: 'invented.example.invalid' };
+    assert.deepEqual(claudeSwitchesHere(site), { DOCUMENT_READING: true, SCANNED_PAGES: false });
+    assert.equal(claudeSwitchesHere({ ...site, CAPREBATE_PRODUCTION: '1' }), CLAUDE_SWITCHES, 'the live website reads documents');
+    assert.equal(claudeSwitchesHere({}), CLAUDE_SWITCHES, 'a copy on a computer reads documents');
     const api = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', '..', 'api', 'index.mjs'), 'utf8');
-    assert.doesNotMatch(api.slice(api.indexOf('export const TEST_DEPLOY_KEYS'), api.indexOf('export async function configureTestDeploy')), /ANTHROPIC_API_KEY/);
+    assert.match(api.slice(api.indexOf('export const TEST_DEPLOY_KEYS'), api.indexOf('export async function configureTestDeploy')), /ANTHROPIC_API_KEY/);
   });
 
   test('the two care regulators\' lists are among the test website\'s free lookups, with his words', () => {

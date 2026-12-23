@@ -64,7 +64,7 @@ import { ALLOWANCE_PROFIT_COMPARISON } from './allowance-profit-comparison.ts';
 import { FUNNEL_SWITCHES } from '../assessment/index.ts';
 import { HOMEDATA_DIMENSIONS, UPLOAD_SCANNING } from '../../integrations/index.ts';
 import { REGISTER_SWITCHES } from '../../integrations/index.ts';
-import { CLAUDE_SWITCHES } from '../../integrations/index.ts';
+import { CLAUDE_SWITCHES, claudeSwitchesHere } from '../../integrations/index.ts';
 import { PICK_SWITCHES } from './match-review.ts';
 import { getClaimsIdAssessmentIdById, insertClaimVersionStamps, listTaxAdviserSignoffsIdRecordHashByClaimId } from './data.ts';
 // The anchor log is the survey's, and two switches are compliance's and the public site's: asked through the claims' ports (Phase 161l2).
@@ -193,7 +193,7 @@ export function connectorSwitchReadings(): readonly BackendSwitchReading[] {
       switch: `REGISTER_SWITCHES.${k}`, on: REGISTER_SWITCHES[k] === true, home: 'src/integrations/connectors/registers.ts',
     })),
     ...(Object.keys(CLAUDE_SWITCHES) as (keyof typeof CLAUDE_SWITCHES)[]).sort().map((k) => ({
-      switch: `CLAUDE_SWITCHES.${k}`, on: CLAUDE_SWITCHES[k] === true, home: 'src/integrations/connectors/claude.ts',
+      switch: `CLAUDE_SWITCHES.${k}`, on: claudeSwitchesHere()[k] === true, home: 'src/integrations/connectors/claude.ts',
     })),
     /* A person's pick for a close match. Its own map, because what it turns on is not a connector but a
        screen that shows one client's staff a handful of other buildings' register entries — a different decision

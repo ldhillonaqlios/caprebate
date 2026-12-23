@@ -54,6 +54,11 @@ export type App = {
    */
   devOutbox?: boolean;
   /**
+   * PHASE 170: the keys this website never uses, wherever they are set. The test website gives its list (api/index.mjs,
+   * TEST_WEBSITE_REFUSED_KEYS), so a key saved on Home's Admin tab obeys it too. Absent everywhere else: none is refused.
+   */
+  refusedKeys?: readonly string[];
+  /**
    * TESTS ONLY - the contact form security check's call policy with some values changed (the
    * transfer to Cloudflare approved), so a test can reach the recorded answers. Never set by a running server.
    */
