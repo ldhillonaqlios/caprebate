@@ -99,7 +99,7 @@ export const TOOLS: readonly Tool[] = Object.freeze([
         registered_address: o.registered_address, trading_address: o.trading_address,
         contacts: o.contacts === null ? null : some(o.contacts, (p) => ({ name: p.full_name, job_title: p.job_title, email: p.email, phone: p.phone,
           decision_maker: p.is_decision_maker.label, last_contact: p.last_contact, may_contact: p.consent.contact })),
-        properties: some(o.properties, (p) => ({ name: p.label, postcode: p.postcode, country: p.jurisdiction, claims: p.claims })),
+        properties: some(o.properties, (p) => ({ id: p.id, name: p.label, postcode: p.postcode, country: p.jurisdiction, claims: p.claims })),
         claims: some(o.claims, (x) => ({ id: x.id, reference: x.claim_ref, property: x.property, stage: x.stage, next_action: x.next_action, next_action_due: x.next_action_due })),
         open: link(c, `/staff/clients/${o.id}`),
       };

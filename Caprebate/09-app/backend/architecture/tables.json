@@ -57,6 +57,8 @@
   "compliance_settings": "compliance",
   "connector_changes": "core",
   "connector_codes": "core",
+  "connector_filing_lines": "core",
+  "connector_filings": "core",
   "connector_grants": "core",
   "connector_keys": "core",
   "connector_people": "core",

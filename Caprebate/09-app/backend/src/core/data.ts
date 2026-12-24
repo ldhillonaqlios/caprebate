@@ -683,3 +683,38 @@ export function deleteConnectorChangesByGrantId(db: Db, params: readonly Param[]
 export function deleteConnectorChangesExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
   return db.run('DELETE FROM connector_changes WHERE expires_at <= ?', params);
 }
+
+// connector_filings, connector_filing_lines (Phase 172, src/core/connector-filings.ts)
+export function insertConnectorFiling(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_filings (id, grant_id, expires_at) VALUES (?, ?, ?)', params);
+}
+export function insertConnectorFilingLine(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('INSERT INTO connector_filing_lines (filing_id, n, line) VALUES (?, ?, ?)', params);
+}
+export function getConnectorFilingById<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT id, grant_id, expires_at FROM connector_filings WHERE id = ?', params);
+}
+export function getConnectorFilingsCountByGrantId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>('SELECT COUNT(DISTINCT f.id) AS n FROM connector_filings f JOIN connector_filing_lines l ON l.filing_id = f.id WHERE f.grant_id = ? AND l.state = \'WAITING\'', params);
+}
+export function listConnectorFilingsByUserId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return db.all<T>('SELECT f.id, f.grant_id, f.expires_at FROM connector_filings f JOIN connector_grants g ON g.id = f.grant_id WHERE g.user_id = ? AND f.expires_at > ? ORDER BY f.expires_at', params);
+}
+export function listConnectorFilingLinesByFilingId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T[] {
+  return db.all<T>('SELECT n, line, state, document_id FROM connector_filing_lines WHERE filing_id = ? ORDER BY n', params);
+}
+export function updateConnectorFilingLineState(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_filing_lines SET state = ? WHERE filing_id = ? AND n = ? AND state = ?', params);
+}
+export function updateConnectorFilingLineEnd(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_filing_lines SET line = ?, document_id = ?, state = \'FILED\' WHERE filing_id = ? AND n = ?', params);
+}
+export function updateConnectorFilingExpiresAtById(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('UPDATE connector_filings SET expires_at = ? WHERE id = ?', params);
+}
+export function deleteConnectorFilingLinesExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_filing_lines WHERE filing_id IN (SELECT id FROM connector_filings WHERE expires_at <= ?)', params);
+}
+export function deleteConnectorFilingsExpired(db: Db, params: readonly Param[] = []): { changes: number; lastInsertRowid: number } {
+  return db.run('DELETE FROM connector_filings WHERE expires_at <= ?', params);
+}

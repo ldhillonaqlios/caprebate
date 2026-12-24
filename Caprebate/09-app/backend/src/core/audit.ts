@@ -54,6 +54,8 @@ export type AuditKind =
   /* PHASE 168: changes switched on or off for a connection; one made (from the chat, or confirmed on our page) or cancelled:
      the screen and the form's address, never what was typed. */
   | 'CLAUDE_CHANGES_ON' | 'CLAUDE_CHANGES_OFF' | 'CLAUDE_CHANGE_MADE' | 'CLAUDE_CHANGE_CANCELLED'
+  /* PHASE 172: a document from Claude's filing plan filed by the person, or left out. Never its file name or the reason. */
+  | 'CLAUDE_FILING_FILED' | 'CLAUDE_FILING_LEFT_OUT'
   /* Recovery codes made (a count and why, never a code), and one used (how many are left, never the code). */
   | 'RECOVERY_CODES_MADE' | 'RECOVERY_CODE_USED'
   | 'RATE_LIMITED'

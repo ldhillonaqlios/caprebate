@@ -1,5 +1,5 @@
 /** THE CONNECTOR'S PAGES: pressing Allow, and "Connect Claude" in the back office. Phase 166, 22 December 2026. */
-import type { ConnectionLine, PersonLine, WaitingChange } from '../../core/index.ts';
+import type { ConnectionLine, Filing, PersonLine, WaitingChange } from '../../core/index.ts';
 import { roleName } from '../admin/index.ts';
 import { h, localWhen, page, raw, ukDate, type Safe } from '../../shared/index.ts';
 
@@ -41,6 +41,8 @@ export type ConnectView = {
   readonly address: string; readonly allowed: boolean; /** A super admin, whose Claude reads every screen. */ readonly everything: boolean; readonly mine: readonly ConnectionLine[];
   /** Changes Claude prepared that only this person can confirm. */
   readonly waiting: readonly WaitingChange[];
+  /** Documents Claude has sorted that this person has still to file, and whether they may file any (Phase 172). */
+  readonly filings?: readonly Filing[]; readonly may_file?: boolean;
   /** Everybody, for the person who runs the logins; null for anyone else. */
   readonly people: readonly PersonLine[] | null; readonly done: string | null;
 };
@@ -49,7 +51,7 @@ const DONE: Readonly<Record<string, string>> = { ended: 'Claude is disconnected.
   'writes-on': 'Your Claude can now make changes, when you say yes.', 'writes-off': 'Your Claude can no longer change anything.', cancelled: 'Cancelled. Nothing was changed.' };
 
 /** The steps, in the order a person meets them. The guide's training section says the same; change both together. */
-function setUp(address: string, everything: boolean): Safe {
+function setUp(address: string, everything: boolean, files: boolean): Safe {
   return h`<h2>1. Check your Claude account</h2>
       <p>For real client work, use our company's Claude Team account, not a personal one.</p>
       <p>Trying it with a personal account? Use invented records only. First open Claude's settings, then Privacy, and switch off the setting that lets your chats improve its models.</p>
@@ -73,6 +75,13 @@ function setUp(address: string, everything: boolean): Safe {
         <li>Which outside services are on?</li>
       </ul>
       <p class="help">An address search costs 2p. You can make 10 a day, and the whole team 20.</p>
+      ${files ? h`<h3>To file documents</h3>
+      <ol>
+        <li>Put the documents in your chat. Say: work out where these go in Cap Rebate.</li>
+        <li>Claude reads them and gives you a link. Open it and check each line.</li>
+        <li>Drop the same files on that page. Press <strong>Confirm and file them</strong>.</li>
+      </ol>
+      <p class="help">Claude cannot send us the files itself, so you put them in once more. Use invented documents only, until our data protection officer has approved this for real ones.</p>` : raw('')}
       ${everything ? h`<p>As a super admin you can also ask:</p>
       <ul>
         <li>Which invoices are not paid yet?</li>
@@ -103,7 +112,7 @@ function aboutChanges(): Safe {
       <ul>
         <li><strong>You say yes in the chat:</strong> tasks, notes, leads, and the details of a claim or property.</li>
         <li><strong>You press Confirm here:</strong> all the rest. That includes logins, money, deleting, and anything sent to a client. Claude gives you a link to the page.</li>
-        <li><strong>Never through Claude:</strong> sign-offs, survey work, file uploads, saved keys, and your own password.</li>
+        <li><strong>Never through Claude:</strong> sign-offs, survey work, saved keys, and your own password. Claude cannot upload a file. It can only sort your documents for you to file.</li>
       </ul>
       <p class="help">The audit log marks each change as made through Claude. Claude reads what other people wrote, so check each change is one you asked for.</p>`;
 }
@@ -139,12 +148,14 @@ export function connectClaudePage(nav: Safe, v: ConnectView): string {
   return page({
     title: 'Connect Claude', nav, wide: true,
     body: h`<div class="pagehead"><div><h1>Connect Claude</h1>
-        <p class="lede">${v.everything ? 'Let your own Claude look things up in Cap Rebate, and make changes if you want it to.' : 'Let your own Claude look things up in Cap Rebate. It can read. It cannot change anything.'}</p></div></div>
+        <p class="lede">${v.everything ? 'Let your own Claude look things up in Cap Rebate, and make changes if you want it to.' : 'Let your own Claude look things up in Cap Rebate. It can read, and sort documents for you to file. It cannot change anything.'}</p></div></div>
       ${v.everything ? h`<p class="help">You are a super admin, so your Claude can read everything you can open. That includes values, fees, notes and messages. Did you connect before this was added? Press Disconnect below, then connect again.</p>` : raw('')}
       ${done === undefined ? raw('') : h`<p class="ok">${done}</p>`}
       ${v.waiting.length === 0 ? raw('') : h`<h2>Waiting for you</h2>
         <ul>${v.waiting.map((w) => h`<li><a href="${CONNECT_PATH}/changes/${w.id}">${w.change.button}: ${[w.change.about || w.change.heading, w.change.screen].filter((x) => x !== '').join(', ')}</a></li>`)}</ul>`}
-      ${v.allowed ? h`${setUp(v.address, v.everything)}
+      ${(v.filings ?? []).length === 0 ? raw('') : h`<h2>Documents to file</h2>
+        <ul>${(v.filings ?? []).map((f) => h`<li><a href="${CONNECT_PATH}/documents/${f.id}">${f.lines.filter((l) => l.state === 'WAITING').map((l) => l.line.file).join(', ')}</a></li>`)}</ul>`}
+      ${v.allowed ? h`${setUp(v.address, v.everything, v.may_file === true)}
         <h2>Your connections</h2>
         ${v.mine.length === 0 ? h`<p>Claude is not connected to your login.</p>` : h`<table class="stack"><thead><tr><th>Connected</th><th>Claude can read</th>${v.everything ? h`<th>Changes</th>` : raw('')}<th>Last used</th><th>Ends</th><th></th></tr></thead><tbody>
           ${v.mine.map((c) => h`<tr><td data-label="Connected">${ukDate(c.created_at)}</td><td data-label="Claude can read">${c.reads_all === 1 ? 'Everything you can' : 'The basics'}</td>${v.everything ? h`<td data-label="Changes">${writesCell(c)}</td>` : raw('')}<td data-label="Last used">${c.last_used_at === null ? 'Not yet' : ukDate(c.last_used_at)}</td>

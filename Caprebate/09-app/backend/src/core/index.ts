@@ -76,4 +76,7 @@ export type { ConnectionLine, ConnectorDeps, PersonLine } from './connector-keys
 // Phase 168: the changes a super admin's Claude has prepared (src/core/connector-changes.ts).
 export { changesToConfirm, clearOldChanges, keepChange, setConnectionWrites, takeChange, waitingChange } from './connector-changes.ts';
 export type { Change, ChangeLine, WaitingChange } from './connector-changes.ts';
+// Phase 172: where a person's Claude says some documents go (src/core/connector-filings.ts).
+export { clearOldFilings, endFilingLine, filingOf, filingsWaiting, keepFiling, leaveOutFilingLine, putBackFilingLine, takeFilingLine } from './connector-filings.ts';
+export type { FiledLine, Filing, FilingLine, FilingPlace } from './connector-filings.ts';
 export { throughClaude } from './audit.ts';
