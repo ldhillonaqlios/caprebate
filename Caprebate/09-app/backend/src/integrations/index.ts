@@ -5,10 +5,10 @@
  */
 // Files that reach no other business module load first, so a loop back through a front door finds them ready.
 export { ga4MeasurementId, sitePageFor } from './analytics.ts';
-export { ADDRESS_LOOKUP, ADDRESS_SEARCH_CAP, addressLookupMissing, findAddresses, searchesToday } from './connectors/address-lookup.ts';
+export { ADDRESS_LOOKUP, ADDRESS_SEARCH_CAP, addressLookupMissing, findAddresses, searchesToday, staffSearchesToday } from './connectors/address-lookup.ts';
 export { DORMANT_WORDS, isDormant } from './connectors/companies-house.ts';
 export { SCAN_REFUSED, UPLOAD_SCANNING, uploadScannerFor, type ScanVerdict, type UploadScanner } from './connectors/upload-scanner.ts';
-export { COMPANY_SEARCH, COMPANY_TYPE_FROM_REGISTER, accountsTypeWords, companySearchOffered, entityFromCompanyType, searchCompanies } from './connectors/company-search.ts';
+export { COMPANY_SEARCH, COMPANY_TYPE_FROM_REGISTER, accountsTypeWords, companySearchMissing, companySearchOffered, entityFromCompanyType, searchCompanies } from './connectors/company-search.ts';
 export { amount } from './connectors/hmlr-title.ts';
 export { preferHomedataPlanning, supersededPlanning } from './connectors/homedata-planning.ts';
 export { ESTIMATED_AREA_LABEL, HOMEDATA_DIMENSIONS } from './connectors/homedata.ts';
@@ -80,7 +80,7 @@ export type { Ostn15Grid } from './connectors/ostn15.ts';
 export type { SubjectBusiness, SubjectProperty } from './connectors/nations.ts';
 export type { Env } from './connectors/place.ts';
 export type { PostcodeCheck, PostcodeCheckConfig } from './connectors/postcode-check.ts';
-export type { Bundle, ConnectorContext, GateStatus } from './connectors/registers.ts';
+export type { Bundle, ConnectorContext, ConnectorRun, GateStatus } from './connectors/registers.ts';
 export type { BackupTarget } from './connectors/s3-backup.ts';
 export type { SignatoryGates, SignatoryOutcome, SignatoryReason, SignatoryResult, SignatorySource } from './connectors/signatory-check.ts';
 export type { CallPolicy } from './connectors/sources.ts';

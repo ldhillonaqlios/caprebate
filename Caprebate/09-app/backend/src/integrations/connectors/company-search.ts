@@ -137,6 +137,8 @@ export async function searchCompanies(i: {
   readonly gate: GateStatus;
   readonly deps: CallDeps;
   readonly secrets: SecretStore;
+  /** Who asked, for the call's audit row: a member of staff through Claude (Phase 171). Absent for a visitor. */
+  readonly who?: { readonly id: string; readonly role: string };
   /** TESTS ONLY. Absent, COMPANY_SEARCH governs, and it is off. */
   readonly config?: CompanySearchConfig;
   /** TESTS ONLY. Absent, COMPANY_TYPE_FROM_REGISTER governs, and it is off. */
@@ -152,7 +154,7 @@ export async function searchCompanies(i: {
   const r = await callOutside(i.deps, {
     service_id: 'COMPANIES_HOUSE', endpoint: '/search/companies', query: { q, items_per_page: '8' },
     headers: { authorization: 'Basic ' + Buffer.from(`${key}:`).toString('base64') },
-    actor_id: null, actor_role: null, claim_id: null,
+    actor_id: i.who?.id ?? null, actor_role: i.who?.role ?? null, claim_id: null,
     gate: { free_gate_open: i.gate.free_enabled, engagement_signed: false, switched_on: true },
   });
   if (r.outcome !== 'OK' || r.body === null) return { state: 'NOT_SEARCHED', why: 'We could not search Companies House just now. Type the name and carry on.' };
@@ -178,7 +180,7 @@ export async function searchCompanies(i: {
     const p = await callOutside(i.deps, {
       service_id: 'COMPANIES_HOUSE', endpoint: '/company/{company_number}', params: { company_number: c.number },
       headers: { authorization: 'Basic ' + Buffer.from(`${key}:`).toString('base64') },
-      actor_id: null, actor_role: null, claim_id: null,
+      actor_id: i.who?.id ?? null, actor_role: i.who?.role ?? null, claim_id: null,
       gate: { free_gate_open: i.gate.free_enabled, engagement_signed: false, switched_on: true },
     });
     withAccounts.push({ ...c, accounts_type: p.outcome === 'OK' ? accountsTypeOfProfile(p.body) : null });

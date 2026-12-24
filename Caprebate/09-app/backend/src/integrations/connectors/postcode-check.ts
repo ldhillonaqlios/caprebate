@@ -85,6 +85,8 @@ export async function checkPostcode(i: {
   readonly postcode: string;
   readonly gate: GateStatus;
   readonly deps: CallDeps;
+  /** Who asked, for the call's audit row: a member of staff through Claude (Phase 171). Absent for a visitor. */
+  readonly who?: { readonly id: string; readonly role: string };
   /** TESTS ONLY. Absent, POSTCODE_CHECK governs, and it is off. */
   readonly config?: PostcodeCheckConfig;
 }): Promise<PostcodeCheck> {
@@ -96,7 +98,7 @@ export async function checkPostcode(i: {
   if (pc.startsWith('BT')) return { state: 'NOT_CHECKED', why: 'We cannot check Northern Ireland postcodes. Please type your address in full.' };
   const r = await callOutside(i.deps, {
     service_id: POSTCODE_CHECK_SERVICE_ID, endpoint: POSTCODE_CHECK_ENDPOINT, params: { postcode: pc.replace(' ', '') },
-    actor_id: null, actor_role: null, claim_id: null,
+    actor_id: i.who?.id ?? null, actor_role: i.who?.role ?? null, claim_id: null,
     gate: { free_gate_open: i.gate.free_enabled, engagement_signed: false, switched_on: cfg.enabled },
   });
   if (r.status === 404) return { state: 'NOT_FOUND', postcode: pc, why: 'We could not find that postcode. Check it, or type your address in full.' };

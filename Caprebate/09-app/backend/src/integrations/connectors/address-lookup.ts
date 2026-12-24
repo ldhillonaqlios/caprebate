@@ -36,7 +36,7 @@ import type { Db } from '../../core/index.ts';
 import { normalisePostcode } from './postcode-check.ts';
 import { uprnOf } from './homedata.ts';
 import { startOfLocalDayMs } from '../../shared/index.ts';
-import { getAuditLogCountByKindAt } from '../../core/index.ts';
+import { getAuditLogCountByKindAt, getAuditLogStaffCallsByAt } from '../../core/index.ts';
 
 /** The row in src/integrations/connectors/sources.ts: Homedata's postcode search, at the assessment. */
 export const ADDRESS_SERVICE = 'HOMEDATA_POSTCODE';
@@ -96,6 +96,13 @@ export function addressLookupMissing(cfg: AddressLookupConfig, secrets: SecretSt
 export function searchesToday(db: Db, nowIso: string): number {
   const start = new Date(startOfLocalDayMs(Date.parse(nowIso))).toISOString();
   return getAuditLogCountByKindAt<{ n: number }>(db, [start, ADDRESS_SERVICE])?.n ?? 0;
+}
+
+/** Phase 171: today's searches made by staff through Claude, and by this one person. A visitor's have nobody's name on them. */
+export function staffSearchesToday(db: Db, nowIso: string, user_id: string): { readonly all: number; readonly mine: number } {
+  const start = new Date(startOfLocalDayMs(Date.parse(nowIso))).toISOString();
+  const r = getAuditLogStaffCallsByAt<{ n: number; mine: number | null }>(db, [user_id, start, ADDRESS_SERVICE]);
+  return { all: r?.n ?? 0, mine: r?.mine ?? 0 };
 }
 
 /**
@@ -191,6 +198,8 @@ export function readAddresses(body: string, asked: string): { addresses: FoundAd
 export async function findAddresses(i: {
   readonly postcode: string; readonly deps: CallDeps; readonly secrets: SecretStore;
   readonly used: { readonly today: number; readonly visitor: number };
+  /** Who asked, for the call's audit row: a member of staff through Claude (Phase 171). Absent for a visitor. */
+  readonly who?: { readonly id: string; readonly role: string };
   /** TESTS ONLY. Absent, ADDRESS_LOOKUP governs. */
   readonly config?: AddressLookupConfig; readonly policy_override?: Partial<CallPolicy>;
 }): Promise<AddressLookup> {
@@ -204,7 +213,7 @@ export async function findAddresses(i: {
   const key = (i.secrets.forOwner('HOMEDATA_ADDRESS').get('HOMEDATA_API_KEY') ?? '').trim();
   const r = await callOutside({ ...i.deps, ...(i.policy_override === undefined ? {} : { policy_override: i.policy_override }) }, {
     service_id: ADDRESS_SERVICE, endpoint: '/address/postcode/{postcode}/', params: { postcode: pc },
-    headers: { authorization: `Api-Key ${key}` }, actor_id: null, actor_role: null, claim_id: null,
+    headers: { authorization: `Api-Key ${key}` }, actor_id: i.who?.id ?? null, actor_role: i.who?.role ?? null, claim_id: null,
     gate: { free_gate_open: false, engagement_signed: false, switched_on: true },
   });
   const searched = r.outcome !== 'REFUSED' && r.outcome !== 'RATE_LIMITED';

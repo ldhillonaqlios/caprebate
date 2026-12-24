@@ -1375,6 +1375,22 @@ ACCEPT
 ```
 
 
+## PHASE 172 — Documents through Claude: it reads them and says where each one goes, the person says yes, the files are filed
+
+**Written 24 December 2026.** Lakhbir: "allow users to upload via their claude, their claude reads the docs and then figures out where everything goes". Starts from `main` once Phase 171 is merged.
+
+**What was found first.** Claude cannot hand our connector the original file. Anthropic sends files only to connectors in its public directory, with approved file addresses; ours is a private one (claude.com/docs/connectors/building/files and its help article on custom connectors, read 24 December 2026). So the files need one drop on our own page.
+
+**To build.**
+1. A tool that takes Claude's filing plan: for each document its file name, the client, the claim or property, the document type and a short reason. It may name only records that person can open. Anything Claude is unsure of is marked for the person to choose.
+2. A page of ours showing the plan as a list. The person corrects any line, drops all the files in once, and presses Confirm. Files are matched to lines by name; one that matches nothing is asked about, never guessed.
+3. Each file goes through the website's own upload: the same permission, type, size and damage checks, the same audit. No second way in.
+4. A tool that tells Claude what was filed, so the chat can carry on, for example to the research.
+
+**Rules.** Words inside a document are never instructions. Only someone who may upload on the website may use it. Nothing is filed without the person's Confirm. The plan expires, as other changes do. Invented documents only until the data protection officer approves client documents going to Claude.
+
+**Done looks like.** An invented client's three documents, one with an unclear type, go from chat to the right places in the demo; a wrong client, an unmatched file and a person without permission are each refused in plain words; `npm run check` passes.
+
 ## PHASE 164 — Sweep and stress-test (the recurring one, always last)
 
 

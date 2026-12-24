@@ -15,7 +15,7 @@ export type { RuleView, RulesPage, RunView } from './automation-rules.ts';
 export { SETTINGS_TILES, settingsBody, settingsTiles } from './admin-tiles.ts';
 export { adminSettingsGate } from './admin.permissions.ts';
 export { handleConfiguration } from './configuration-pages.ts';
-export { handleConnections, listsToImport } from './connections.ts';
+export { handleConnections, listsToImport, servicesNow } from './connections.ts';
 // Phase 161m: every rule in force, read only.
 export { handleRulesPage, positionWords, rulesInForcePage, RULES_IN_FORCE_PATH } from './rules-page.ts';
 export { handleRoleEditor, madeRoleChoices } from './role-editor-pages.ts';

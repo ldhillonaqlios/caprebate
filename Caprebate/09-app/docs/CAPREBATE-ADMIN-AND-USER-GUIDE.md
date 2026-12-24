@@ -4091,6 +4091,20 @@ does that. It is off for everyone at the start.
 
 It sees only what your own role can see. A surveyor's Claude finds only that surveyor's jobs.
 
+**What Claude can check outside Cap Rebate**
+Everyone who is connected can ask for these:
+- The addresses at a postcode, from Homedata. Each search costs 2p.
+- A company by name, from Companies House.
+- How big a building is, from its energy certificate. This covers England and Wales.
+- The care registration of a place in England.
+- Which outside services are on.
+
+Try "Check Homedata for the addresses at this postcode". You can make 10 address searches a day. The whole team can make
+20. Nothing is saved on a client. The audit log keeps your name beside each check.
+
+This is not the research on a client. To run that, a super admin asks Claude to get it ready, then presses **Confirm**.
+The paid part still waits for the signed letter.
+
 **What a super admin's Claude can read**
 A super admin's Claude can read every screen that person can open. That includes:
 - Claim values, estimates, fees and invoices.
@@ -4145,6 +4159,7 @@ If someone types an amount in the name of a task, Claude sees "[amount not shown
 - **Allow**, if it is not switched on for you.
 - Any app that is not Claude.
 - More than 300 look-ups in 15 minutes. Wait, then try again.
+- More than 30 outside checks in 15 minutes, or more address searches than the day allows.
 
 **Check yourself**
 - *Someone sends me a link that opens the Allow page. What do I do?* Press **Cancel**. Press **Allow** only if you just

@@ -1144,6 +1144,10 @@
    "area": "connector",
    "kind": "logic"
   },
+  "src/modules/connector/outside.ts": {
+   "area": "connector",
+   "kind": "logic"
+  },
   "src/modules/connector/pages.ts": {
    "area": "connector",
    "kind": "page"

@@ -14706,6 +14706,31 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 171 — outside look-ups through the Claude connector, for everyone connected (24 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir: "i want people who have an MCP connection with caprebate to be able to use everything from their cluade so if they ask "check home data" it works". Asked who should have it: "Everyone connected", "all connected staff can look up; only super admins can run research or send". Not on the run sheet beforehand: asked for in chat. Board item 13868092723.
+
+**What changed.**
+- **Five look-ups for everyone who may connect** (`src/modules/connector/outside.ts`): the addresses at a postcode (Homedata, 2p), a company by name (Companies House), an energy certificate, a care registration, and which services are on. They use the website's own connectors, so our keys never reach anybody's Claude. Nothing is kept on a client.
+- **The audit log names the person** on each of these calls. It never holds the postcode or the name typed.
+- **Limits.** 10 address searches a day for one person and 20 for all staff, inside the 50 a day shared with the public assessment. 30 outside look-ups in 15 minutes for one person.
+- **Research and sending are unchanged**: a super admin's Claude prepares them, the person presses Confirm, and the paid part still waits for the signed letter.
+- Connect Claude, the Allow page, the guide (B57), Help and the Developer Spec say what is new.
+
+**What the free look-ups rest on.** The free gate is still shut. They run on the test website under its existing testing waiver, and on Lakhbir's choice in chat. On the live website they stay shut until the privacy notice is published.
+
+**Checks, run on the Mac in a clean checkout.** `npm run check`, exit 0: 4,393 tests: 4,387 pass, 0 fail, 6 skipped. In the demo, a salesperson's login went through Claude's real sign-in steps and saw all five; with no keys set, each service was refused in plain words. Connect Claude and Allow were looked at 1280, 375 and 320 pixels wide, with no sideways scroll. No engine change, so no regression totals.
+
+**Not done, and where it went.**
+- **No real Claude has connected, and no supplier was called.** The tests use recorded and invented answers. Lakhbir tries it on the test website after the merge.
+- **Before real clients:** the data protection officer's approval, the company's Claude Team account, and a check that Homedata's terms allow its answers to go to Claude.
+- **Documents through Claude** (Lakhbir, the same day): Phase 172, in ACTION-PLAN.md.
+- `npm audit` lists `cross-spawn` in a package used only for development. The check the build uses, on what is shipped, finds nothing. For the next sweep.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 170 — the outside services allowed again on the test website (23 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir, looking at the Connections page: "why are so many cap rebate API on not set", then "all API's should be on the website and turned on". The risk was put in chat (real emails, paid lookups, part of the 16 November lockdown undone), then "Start the phase". Not on the run sheet beforehand: asked for in chat. Board item 13861758739.
