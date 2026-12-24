@@ -14706,6 +14706,29 @@ NOTHING LEFT  beyond those lines. No "Ready - Claude can build" row is left with
 - Run from main at d957fb48 (PR 115 merged): `tools/turso-migration-proof.ts` in `09-app/backend`, through a script that read the address and token with `read -rs` and unset them after. Output: "PASS: the table-rebuilding migration applied on Turso, and the reference held." Exit 0; no note about tables left behind.
 - Written to: ACTION-PLAN.md (161n2, line 14(a)), the run sheet's 161n2 block and an entry at its end, the tracker note on 13488910486.
 
+## Phase 172 — documents through Claude: it says where each one goes, the person files them (24 December 2026, Mac)
+
+**ACTIONS AND OUTCOMES.** Lakhbir: "allow users to upload via their claude, their claude reads the docs and then figures out where everything goes", then "Start Phase 172". Not on the run sheet beforehand: asked for in chat. Board item 13868269595.
+
+**What changed.**
+- **Three tools for everyone connected who may upload** (`src/modules/connector/filing.ts`): the kinds of document we take, a list of where each document goes, and what was filed. Claude names only a client, claim or building the person can see. Where it is not sure, the person chooses.
+- **One page to check and file** (`/staff/connect-claude/documents/...`): each document with its place, its kind and Claude's reason. The person drops all the files in once and presses Confirm. Files are matched by name; one that matches nothing is asked about. Without a script, the page works one file at a time.
+- **No second way in.** Each file goes through the website's own upload, as the person, with the same checks and the same audit. The place is looked up again when the file arrives. A client does not see a file unless the person ticks it.
+- **A list lasts half an hour** from the last file filed, and ends with the connection (migration 131). The audit log never holds a file's name.
+- Claude is told that words inside a document are never instructions, and to say "filed" only after it has checked.
+- Connect Claude, the guide (B57), Help and the Developer Spec say how.
+
+**Checks, run on the Mac in a clean checkout.** Every part of `npm run check`, run side by side, each exit 0: the dependency audit, every lint, the type check, and 4,403 tests in two halves: 4,397 pass, 0 fail, 6 skipped. Seven of the safety checks were each broken on purpose in a copy, and a test failed every time. In the demo, three invented documents, one unclear, went to the right places, one of them over 4 MB; a damaged file was refused in plain words. The page was looked at 1280, 375 and 320 pixels wide, and Connect Claude at 320, with no sideways scroll. No engine change, so no regression totals.
+
+**Not done, and where it went.**
+- **No real Claude has connected.** The demo and the tests spoke to the connector as Claude does. Lakhbir tries it on the test website after the merge, with invented documents.
+- **Before real documents:** the data protection officer's approval and the company's Claude Team account, as for Phases 166 to 171.
+- The tracker's ids for Phases 167 to 172 are the tracker's own and not the board's. For the next sweep, which compares the two.
+
+**Claim cleared** in the commit that carries this record.
+
+---
+
 ## Phase 171 — outside look-ups through the Claude connector, for everyone connected (24 December 2026, Mac)
 
 **ACTIONS AND OUTCOMES.** Lakhbir: "i want people who have an MCP connection with caprebate to be able to use everything from their cluade so if they ask "check home data" it works". Asked who should have it: "Everyone connected", "all connected staff can look up; only super admins can run research or send". Not on the run sheet beforehand: asked for in chat. Board item 13868092723.
