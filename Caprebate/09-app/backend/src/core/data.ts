@@ -15,6 +15,11 @@ export function getAuditLogCountByKindAt<T extends Row = Row>(db: Db, params: re
   return db.get<T>("SELECT COUNT(*) AS n FROM audit_log WHERE kind = 'CONNECTOR_CALLED' AND at >= ? " +
     "AND json_extract(detail, '$.service') = ? AND outcome <> 'REFUSED'", params);
 }
+/* Phase 171: one service's calls since a moment that carry a member of staff's name, and how many of them are this person's. */
+export function getAuditLogStaffCallsByAt<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
+  return db.get<T>("SELECT COUNT(*) AS n, SUM(actor_id = ?) AS mine FROM audit_log WHERE kind = 'CONNECTOR_CALLED' AND actor_id IS NOT NULL AND at >= ? " +
+    "AND json_extract(detail, '$.service') = ? AND outcome <> 'REFUSED'", params);
+}
 export function getAuditLogCountByKindObjectId<T extends Row = Row>(db: Db, params: readonly Param[] = []): T | undefined {
   return db.get<T>("SELECT COUNT(*) AS n FROM audit_log WHERE kind = 'ENGAGEMENT_SIGNED' AND object_id = ? AND json_extract(detail, '$.record') = ?", params);
 }

@@ -23,6 +23,7 @@ import { ASKED_FIELDS, CLIENT_ID, SCOPE, backTo, readAsked, registration, resour
 import { CHANGES_PATH, CHANGE_TOOLS, MOVED_ON, stillThere, type Saved } from './changes.ts';
 import { answer } from './mcp.ts';
 import { CONNECT_PATH, allowPage, confirmPage, connectClaudePage, goBackPage, notConnectedPage } from './pages.ts';
+import { OUTSIDE_TOOLS } from './outside.ts';
 import { SCREEN_TOOLS, type Screen } from './screens.ts';
 import { TOOLS } from './tools.ts';
 
@@ -139,7 +140,7 @@ export async function connectorRoutes(w: WebRequest, back: BackOffice): Promise<
     const a = await answer({ app: d.app, origin, actor: person, display_name: who.user.display_name,
       ...(who.reads_all ? { screen: (address: string) => back.screen(toActor(who.user), address),
         changing: { on: who.writes, user_id: who.user.id, grant_id: who.grant_id, deps: c, save: (x: Change) => back.save(toActor(who.user), x), made: (x: WaitingChange, ok: boolean) => noteChange(c, person, x, 'CLAUDE_CHANGE_MADE', ok) } } : {}),
-    }, who.reads_all ? [...TOOLS, ...SCREEN_TOOLS, ...CHANGE_TOOLS] : TOOLS, message, (h) => {
+    }, who.reads_all ? [...TOOLS, ...OUTSIDE_TOOLS, ...SCREEN_TOOLS, ...CHANGE_TOOLS] : [...TOOLS, ...OUTSIDE_TOOLS], message, (h) => {
       c.audit.append({ at: c.now(), kind: 'CLAUDE_ASKED', outcome: h.outcome, actor_id: person.id, actor_role: person.role,
         object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool, ...(h.address === undefined ? {} : { screen: h.address }) } });
     });

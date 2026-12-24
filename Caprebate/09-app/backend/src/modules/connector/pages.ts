@@ -11,10 +11,10 @@ export function allowPage(nav: Safe, display_name: string, fields: readonly (rea
     title: 'Connect Claude', nav,
     body: h`<h1>Let Claude look things up for you?</h1>
       <p>You are signed in as <strong>${display_name}</strong>.</p>
-      ${everything ? h`<p><strong>Claude can</strong> read everything you can open as a super admin. That includes claim values, fees, invoices, notes, client messages, the compliance registers and the audit log.</p>
+      ${everything ? h`<p><strong>Claude can</strong> read everything you can open as a super admin. That includes claim values, fees, invoices, notes, client messages, the compliance registers and the audit log. It can also check a postcode, a company, an energy certificate or a care registration with the outside services we use.</p>
       <p><strong>Claude cannot</strong> change, send or delete anything, unless you switch changes on afterwards. It never sees passwords, sign-in codes or saved keys.</p>
       <p>What Claude reads is sent to your Claude account. For real client work, use our company's Claude Team account only.</p>`
-      : h`<p><strong>Claude can</strong> look up what your role can see.</p>
+      : h`<p><strong>Claude can</strong> look up what your role can see. It can also check a postcode, a company, an energy certificate or a care registration with the outside services we use.</p>
       <p><strong>Claude cannot</strong> change, send or delete anything. It never sees claim values, estimates, fees, notes or messages.</p>`}
       <p>Press Allow only if you have just pressed Connect in your own Claude. If someone sent you a link to this page, press Cancel.</p>
       <p class="help">You will go back to ${returnsTo}. This lasts 90 days. You can end it at any time on your Connect Claude page.</p>
@@ -68,7 +68,11 @@ function setUp(address: string, everything: boolean): Safe {
         <li>Which claims need something doing this week?</li>
         <li>Look up a client by name. What are we still waiting for from them?</li>
         <li>Which calls are booked this week?</li>
+        <li>Check Homedata for the addresses at this postcode.</li>
+        <li>Find this company on Companies House.</li>
+        <li>Which outside services are on?</li>
       </ul>
+      <p class="help">An address search costs 2p. You can make 10 a day, and the whole team 20.</p>
       ${everything ? h`<p>As a super admin you can also ask:</p>
       <ul>
         <li>Which invoices are not paid yet?</li>

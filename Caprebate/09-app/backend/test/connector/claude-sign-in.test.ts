@@ -16,6 +16,7 @@ import { CONNECTOR_ACCESS_MS, CONNECTOR_GRANT_MS, RENEW_AGAIN_MS } from '../../s
 import { disableUser } from '../../src/core/users.ts';
 import { CLAUDE_RETURNS } from '../../src/modules/connector/claude-sign-in.ts';
 import { TOOLS } from '../../src/modules/connector/tools.ts';
+import { OUTSIDE_TOOLS } from '../../src/modules/connector/outside.ts';
 
 const ORIGIN = 'https://caprebate.example.invalid';
 const BACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -329,7 +330,7 @@ test('the conversation: hello, the list, odd messages, and too many', async () =
   assert.equal((await say(hello('1999-01-01'))).r.result?.['protocolVersion'], '2025-11-25');
   assert.equal((await say({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
   const list = (await say({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).r.result?.['tools'] as { name: string; annotations: { readOnlyHint: boolean } }[];
-  assert.equal(list.length, TOOLS.length);
+  assert.equal(list.length, TOOLS.length + OUTSIDE_TOOLS.length);
   assert.ok(list.every((t) => t.annotations.readOnlyHint));
   assert.equal((await say({ jsonrpc: '2.0', id: 3, method: 'resources/list' })).r.error?.code, -32601);
   assert.equal((await say({ ...who, params: { name: 'delete_everything' } })).r.error?.code, -32602);

@@ -183,7 +183,15 @@ export function lastImport(app: App, source: FileSourceId): ConnectionRow['file'
 
 /** Every row of the page. Admin only; anyone else gets nothing. */
 export function connectionsView(app: App, actor: Actor): readonly ConnectionRow[] {
-  if (actor.role !== 'ADMIN') return [];
+  return actor.role === 'ADMIN' ? everyRow(app) : [];
+}
+
+/** Phase 171: which services are on, for any member of staff's Claude: no key, switch, reason or person's name. */
+export function servicesNow(app: App): readonly { readonly name: string; readonly does: string; readonly on: boolean; readonly last: { readonly at: string; readonly result: string } | null }[] {
+  return everyRow(app).map((r) => ({ name: r.c.name, does: r.c.does, on: r.on, last: r.last === null ? null : { at: r.last.at, result: RESULT_WORDS[r.last.result] ?? 'not known' } }));
+}
+
+function everyRow(app: App): readonly ConnectionRow[] {
   const calls = lastCalls(app);
   return CONNECTIONS.map((c): ConnectionRow => {
     const keys = c.owner === null ? [] : SECRET_KEYS.filter((k) => k.owner === c.owner && k.retired === undefined)
