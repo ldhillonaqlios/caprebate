@@ -170,6 +170,9 @@ export function connectorPerson(d: ConnectorDeps, access: string | undefined): C
     writes: s.grant.writes === 1 && s.grant.reads_all === 1 && s.user.super_admin };
 }
 
+/** Whose connection this is, if it still stands (src/core/connector-filings.ts). */
+export function connectionStands(d: ConnectorDeps, grant_id: string): User | undefined { return standing(d, grant_id)?.user; }
+
 /** Whose connection this is, if it still stands and may make changes (src/core/connector-changes.ts). */
 export function connectionWrites(d: ConnectorDeps, grant_id: string): User | undefined {
   const s = standing(d, grant_id);

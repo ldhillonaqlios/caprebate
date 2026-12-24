@@ -81,7 +81,7 @@ test('changes are off until the person switches them on, for their own full conn
   assert.equal((await h.post('admin', '/staff/connect-claude/writes', { connection: grant, to: 'on' })).location, '/staff/connect-claude?done=writes-on');
   assert.match((await h.get('admin', '/staff/connect-claude')).body, /Switch changes off/);
   const tools = ((await rpc(key, 'tools/list'))['result'] as { tools: { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[] }).tools;
-  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['prepare_change', 'make_change']);
+  assert.deepEqual(tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name), ['prepare_filing', 'prepare_change', 'make_change']);
   assert.deepEqual(tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ['make_change']);
 });
 

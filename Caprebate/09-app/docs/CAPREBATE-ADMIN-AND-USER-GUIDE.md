@@ -4062,7 +4062,8 @@ Address: /staff/connect-claude (open the menu under your name, then **Connect Cl
 
 **What it is for**
 It lets your own Claude look things up in Cap Rebate for you. You ask in plain words. Claude finds the answer. It can
-read. It cannot change, send or delete anything. A super admin can let their own Claude make changes too.
+read. It cannot change, send or delete anything. It can sort your documents, ready for you to file. A super admin can
+let their own Claude make changes too.
 
 **Who can open it**
 All staff can open the page. You can connect only after someone switches it on for you. The person who runs your logins
@@ -4105,6 +4106,24 @@ Try "Check Homedata for the addresses at this postcode". You can make 10 address
 This is not the research on a client. To run that, a super admin asks Claude to get it ready, then presses **Confirm**.
 The paid part still waits for the signed letter.
 
+**How to file documents with Claude's help**
+You can do this if you can upload documents in Cap Rebate. Use invented documents only for now. Our data protection
+officer must approve this before you use real ones.
+1. Put the documents in your chat. Say "Work out where these go in Cap Rebate".
+2. Claude reads them and gives you a link. Open it.
+3. Check each line: where it goes, and what it is. Change any that is wrong.
+4. Look for **You choose**. Claude was not sure about that one.
+5. Drop all the files in the box at the top.
+6. Press **Confirm and file them**.
+7. Go back to Claude and say it is done. It can check what was filed.
+
+Claude cannot send us the files, so you put them in yourself. Each file is matched to its line by name. If a file matches
+no line, the page asks you which one it is. The client does not see a file unless you tick **Let the client see this
+file**.
+
+Is the right client missing? Pick them under **Is the right client missing?** and press **Add this client**. To skip a
+document, press **Leave it out**. The list waits for half an hour. Each file you add gives you more time.
+
 **What a super admin's Claude can read**
 A super admin's Claude can read every screen that person can open. That includes:
 - Claim values, estimates, fees and invoices.
@@ -4139,7 +4158,7 @@ on, those changes need **Confirm** too.
 - Sign-offs, and the surveyor's work.
 - Your own password and second step.
 - Saved keys, and who can connect Claude.
-- Files. You upload those yourself.
+- Files. Claude can sort them, but you put them in and press **Confirm and file them**.
 
 **What it never sees, unless you are a super admin**
 - Claim values, estimates, fees and invoices. This is so for an Admin too, unless they are a super admin.
@@ -4160,6 +4179,9 @@ If someone types an amount in the name of a task, Claude sees "[amount not shown
 - Any app that is not Claude.
 - More than 300 look-ups in 15 minutes. Wait, then try again.
 - More than 30 outside checks in 15 minutes, or more address searches than the day allows.
+- A list of documents for a client you cannot see, or a login that cannot upload.
+- More than 30 documents in one list, or two with the same name.
+- A file that is damaged, too big or the wrong kind, as on any upload.
 
 **Check yourself**
 - *Someone sends me a link that opens the Allow page. What do I do?* Press **Cancel**. Press **Allow** only if you just
@@ -4167,5 +4189,7 @@ If someone types an amount in the name of a task, Claude sees "[amount not shown
 - *Claude says a claim has no value. Is that right?* No. Claude shows values to a super admin only. Open the claim in Cap Rebate.
 - *Can I ask Claude to move a claim on?* Only if you are a super admin with changes switched on. Claude gets it ready.
   You press **Confirm**.
+- *Claude says my documents are filed, but I have not opened the link. Is that right?* No. Nothing is filed until you put
+  the files in and confirm.
 - *Claude wants to make a change I did not ask for. What do I do?* Say no, or press **Cancel**. A client's message or
   document may have asked for it. Tell the person who runs your logins.

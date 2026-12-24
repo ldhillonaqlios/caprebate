@@ -10,17 +10,24 @@
  *   /mcp                                          Claude asks; its key is the only thing looked at, never a cookie
  *   /staff/connect-claude                         the person's own connection, and who may connect
  *   /staff/connect-claude/changes/<id>            one change Claude prepared, for the person to confirm or cancel
+ *   /staff/connect-claude/documents/<id>          where Claude says some documents go, for the person to file (Phase 172)
  *
  * A browser's cookie opens the pages and never /mcp; Claude's key opens /mcp and never a page.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  JSON_HEADERS, PayloadTooLarge, allowConnection, authorise, can, connectorPeople, connectorPerson, changesToConfirm, clearOldChanges, cookie, disconnect, findById, form, html, inContext,
-  keysForCode, keysForRenewal, mayConnect, nav, openConnections, rateLimit, readBody, redirect, setConnectionWrites, setCookie, setMayConnect, takeChange, toActor, waitingChange,
+  JSON_HEADERS, PayloadTooLarge, allowConnection, authorise, can, connectorPeople, connectorPerson, changesToConfirm, clearOldChanges, clearOldFilings, cookie, disconnect, filingOf, filingsWaiting, findById, form, html, inContext,
+  keysForCode, keysForRenewal, leaveOutFilingLine, mayConnect, nav, openConnections, piecesOf, rateLimit, readBody, redirect, setConnectionWrites, setCookie, setMayConnect, takeChange, toActor, waitingChange,
   type Actor, type Change, type ConnectorDeps, type StaffRequest, type WaitingChange, type WebRequest, type WebResult,
 } from '../../core/index.ts';
 import { ASKED_FIELDS, CLIENT_ID, SCOPE, backTo, readAsked, registration, resourceFile, resourceOf, signInFile } from './claude-sign-in.ts';
 import { CHANGES_PATH, CHANGE_TOOLS, MOVED_ON, stillThere, type Saved } from './changes.ts';
+import { SITE_JS_HEADERS } from '../../shared/index.ts';
+import { earlyQuestionsFor, readUpload, receivableTypes } from '../claims/index.ts';
+import { organisationList } from '../crm/index.ts';
+import { FILING_PATH, FILING_TOOLS, fileLine, mayFile, placesOf } from './filing.ts';
+import { filingPage, noFilingPage } from './filing-pages.ts';
+import { FILING_JS } from './filing-script.ts';
 import { answer } from './mcp.ts';
 import { CONNECT_PATH, allowPage, confirmPage, connectClaudePage, goBackPage, notConnectedPage } from './pages.ts';
 import { OUTSIDE_TOOLS } from './outside.ts';
@@ -96,6 +103,8 @@ async function changeRoutes(w: WebRequest, back: BackOffice): Promise<WebResult 
 export async function connectorRoutes(w: WebRequest, back: BackOffice): Promise<WebResult | undefined> {
   const { d, req, res, url, path, method, actor } = w;
   if (path.startsWith(`${CHANGES_PATH}/`)) return changeRoutes(w, back);
+  // The filing page's one script. It names nobody and nothing, so it needs no sign-in.
+  if (path === '/assets/claude-documents.js' && method === 'GET') { res.writeHead(200, SITE_JS_HEADERS); res.end(FILING_JS); return 'handled'; }
   if (!/^\/(mcp|oauth\/|\.well-known\/oauth-)/.test(path)) return undefined;
   const origin = originOf(d.publicOrigin);
   const c = deps(w);
@@ -137,10 +146,10 @@ export async function connectorRoutes(w: WebRequest, back: BackOffice): Promise<
     let message: unknown;
     try { message = await jsonBody(req, 256 * 1024); } catch (e) { if (e instanceof PayloadTooLarge) return json(res, 413, { error: 'too large' }); throw e; }
     const person: Actor = { ...toActor(who.user), through_claude: true };
-    const a = await answer({ app: d.app, origin, actor: person, display_name: who.user.display_name,
+    const a = await answer({ app: d.app, origin, actor: person, display_name: who.user.display_name, filing: { person: toActor(who.user), grant_id: who.grant_id, deps: c },
       ...(who.reads_all ? { screen: (address: string) => back.screen(toActor(who.user), address),
         changing: { on: who.writes, user_id: who.user.id, grant_id: who.grant_id, deps: c, save: (x: Change) => back.save(toActor(who.user), x), made: (x: WaitingChange, ok: boolean) => noteChange(c, person, x, 'CLAUDE_CHANGE_MADE', ok) } } : {}),
-    }, who.reads_all ? [...TOOLS, ...OUTSIDE_TOOLS, ...SCREEN_TOOLS, ...CHANGE_TOOLS] : [...TOOLS, ...OUTSIDE_TOOLS], message, (h) => {
+    }, who.reads_all ? [...TOOLS, ...OUTSIDE_TOOLS, ...FILING_TOOLS, ...SCREEN_TOOLS, ...CHANGE_TOOLS] : [...TOOLS, ...OUTSIDE_TOOLS, ...FILING_TOOLS], message, (h) => {
       c.audit.append({ at: c.now(), kind: 'CLAUDE_ASKED', outcome: h.outcome, actor_id: person.id, actor_role: person.role,
         object_type: 'connector_grant', object_id: who.grant_id, detail: { tool: h.tool, ...(h.address === undefined ? {} : { screen: h.address }) } });
     });
@@ -181,18 +190,59 @@ export async function connectorRoutes(w: WebRequest, back: BackOffice): Promise<
   });
 }
 
+/**
+ * THE FILING PAGE, AND ONE FILE FOR ONE LINE OF IT (Phase 172). Only the person whose Claude made the list, signed in, while
+ * it waits. The page's script asks for JSON; a browser without it is sent back to the page.
+ */
+async function filingRoutes(w: StaffRequest, c: ConnectorDeps): Promise<WebResult | undefined> {
+  const { d, req, res, url, method, actor } = w;
+  const m = /^\/staff\/connect-claude\/documents\/([a-f0-9-]{36})(?:\/(\d{1,2})(\/leave-out)?)?$/.exec(w.path);
+  if (m === null || method !== (m[2] === undefined ? 'GET' : 'POST')) return undefined;
+  const scripted = req.headers['accept'] === 'application/json';
+  const f = mayFile(actor) ? filingOf(c, actor.id, m[1] ?? '') : undefined;
+  if (f === undefined) {
+    if (scripted) return json(res, 404, { ok: false, why: 'This list has run out of time. Ask Claude to make it again.' });
+    html(res, 404, noFilingPage(w.nav(actor))); return 'handled';
+  }
+  const here = `${FILING_PATH}/${f.id}`;
+  if (m[2] === undefined) {
+    const extra = url.searchParams.get('client');
+    const wanted = [...new Set([...f.lines.map((l) => l.line.client_id), extra])].filter((x): x is string => x !== null && x !== '');
+    const clients = wanted.map((x) => placesOf(d.app, actor, x)).filter((x) => x !== null);
+    const types = receivableTypes(d.app.db);
+    html(res, 200, filingPage(w.nav(actor), { filing: f, clients, types, questions: (id) => earlyQuestionsFor(actor, id, types),
+      others: organisationList(d.app.db, actor, 2000).filter((o) => !clients.some((x) => x.id === o.id)).map((o) => ({ id: o.id, name: o.trading_name })),
+      added: extra === null ? null : clients.find((x) => x.id === extra)?.name ?? null, done: url.searchParams.get('done') }));
+    return 'handled';
+  }
+  const n = Number(m[2]);
+  if (m[3] !== undefined) {
+    const gone = leaveOutFilingLine(c, f.id, n);
+    if (gone) c.audit.append({ at: c.now(), kind: 'CLAUDE_FILING_LEFT_OUT', outcome: 'ALLOWED', actor_id: actor.id, actor_role: actor.role, object_type: 'connector_grant', object_id: f.grant_id, detail: { line: n } });
+    redirect(res, gone ? `${here}?done=left` : here); return 'handled';
+  }
+  const up = await readUpload(req, w.body, piecesOf(d.app, d.store, actor));
+  // The script gives the name itself, because a file sent in pieces arrives without one.
+  const r = up.ok ? await fileLine(d, c, actor, f, n, { ...up, filename: (up.fields['file_name'] ?? '') === '' ? up.filename : up.fields['file_name'] ?? '' }) : up;
+  if (scripted) return json(res, r.ok ? 200 : 422, r);
+  if (!r.ok) return w.problem(res, actor, 'Not filed', r.why, here);
+  redirect(res, `${here}?done=filed`); return 'handled';
+}
+
 /** "Connect Claude" in the back office. */
 export async function connectClaudeRoutes(w: StaffRequest): Promise<WebResult | undefined> {
   const { d, req, res, url, path, method, actor, nav: header, problem } = w;
   if (path !== CONNECT_PATH && !path.startsWith(`${CONNECT_PATH}/`)) return undefined;
   const c = deps(w);
+  if (path.startsWith(`${FILING_PATH}/`)) return filingRoutes(w, c);
   /* Who may switch it on for others is whoever runs the logins: the same permission as changing a login. */
   const runsLogins = can(actor, 'user.update', { type: 'user', id: actor.id, role: actor.role });
 
   if (path === '/staff/connect-claude' && method === 'GET') {
     clearOldChanges(c);
+    clearOldFilings(c);
     html(res, 200, connectClaudePage(header(actor), {
-      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), everything: actor.super_admin === true, mine: openConnections(c, actor.id), waiting: changesToConfirm(c, actor.id),
+      address: resourceOf(originOf(d.publicOrigin)), allowed: mayConnect(c, actor.id), everything: actor.super_admin === true, mine: openConnections(c, actor.id), waiting: changesToConfirm(c, actor.id), filings: filingsWaiting(c, actor.id), may_file: mayFile(actor),
       people: runsLogins ? connectorPeople(c) : null, done: url.searchParams.get('done'),
     }));
     return 'handled';

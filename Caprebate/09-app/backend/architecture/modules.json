@@ -104,6 +104,10 @@
    "area": "core",
    "kind": "logic"
   },
+  "src/core/connector-filings.ts": {
+   "area": "core",
+   "kind": "logic"
+  },
   "src/core/connector-keys.ts": {
    "area": "core",
    "kind": "logic"
@@ -1129,6 +1133,18 @@
    "kind": "logic"
   },
   "src/modules/connector/claude-sign-in.ts": {
+   "area": "connector",
+   "kind": "logic"
+  },
+  "src/modules/connector/filing-pages.ts": {
+   "area": "connector",
+   "kind": "page"
+  },
+  "src/modules/connector/filing-script.ts": {
+   "area": "connector",
+   "kind": "other"
+  },
+  "src/modules/connector/filing.ts": {
    "area": "connector",
    "kind": "logic"
   },

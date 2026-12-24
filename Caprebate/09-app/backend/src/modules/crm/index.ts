@@ -34,7 +34,7 @@ export { clientList, clientListPage } from './client-list.ts';
 export { claimListGate, claimsList, leadsList, readParams } from './claim-lists.ts';
 // Phase 166: the search, one client and one claim, as the Claude connector reads them.
 export { search } from './search.ts';
-export { claimView, organisationView } from './crm.ts';
+export { claimView, organisationList, organisationView } from './crm.ts';
 export { tasksDueByToday } from './tasks.ts';
 export type { TaskView } from './tasks.ts';
 export { calendar } from './assessments-and-calendar.ts';

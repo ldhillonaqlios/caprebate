@@ -64,7 +64,7 @@ export async function receiveFile(
 export async function readUpload(
   req: IncomingMessage, body: (r: IncomingMessage, max?: number) => Promise<Buffer>,
   pieces?: (id: string) => Promise<{ ok: true; bytes: Uint8Array } | { ok: false; why: string }>,
-): Promise<{ ok: true; bytes: Uint8Array; fields: Record<string, string> } | { ok: false; why: string }> {
+): Promise<{ ok: true; bytes: Uint8Array; fields: Record<string, string>; /** What the sender's computer called it: a label, never a path. '' for a file sent in pieces. */ filename: string } | { ok: false; why: string }> {
   let raw0: Buffer;
   try { raw0 = await body(req, MAX_BODY); } catch { return { ok: false, why: TOO_BIG }; }
   // A file over Vercel's 4.5 MB a request was sent first in pieces (src/core/upload-pieces.ts); the form
@@ -73,9 +73,10 @@ export async function readUpload(
   if (sent !== null && pieces !== undefined) {
     const got = await pieces(sent.id);
     if (!got.ok) return got;
-    return { ok: true, bytes: got.bytes, fields: sent.fields };
+    return { ok: true, bytes: got.bytes, fields: sent.fields, filename: '' };
   }
   const parsed = singleFile(new Uint8Array(raw0), req.headers['content-type']);
   if (!parsed.ok) return { ok: false, why: parsed.why === 'no file was attached' ? 'Choose a file first.' : `${parsed.why.charAt(0).toUpperCase()}${parsed.why.slice(1)}.` };
-  return { ok: true, bytes: parsed.part.bytes, fields: parsed.fields };
+  // A part's headers are read a byte at a time; a browser writes the name in UTF-8, with a quotation mark as %22.
+  return { ok: true, bytes: parsed.part.bytes, fields: parsed.fields, filename: Buffer.from(parsed.part.filename ?? '', 'latin1').toString('utf8').replace(/%22/g, '"') };
 }
